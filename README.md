@@ -36,7 +36,9 @@ En GitHub también puedes pulsar **Watch → Custom → Releases** para que te a
 
 ### Lanzador
 
-Los programas del menú Inicio, para abrirlos con un clic o escribiendo su nombre. Puedes fijar tus favoritos arriba. No muestra desinstaladores, manuales ni enlaces web.
+Los programas del menú Inicio, para abrirlos con un clic o escribiendo su nombre. Están separados en **Juegos**, **Programas**, **Herramientas** y **Windows**, y puedes ver solo una categoría. Puedes fijar tus favoritos arriba. No muestra desinstaladores, manuales ni enlaces web.
+
+Brisa deduce la categoría por la carpeta y el tipo de acceso de cada programa, y por los juegos que Windows ya reconoce. Las herramientas las reconoce por el nombre, así que puede equivocarse: con clic derecho sobre un programa lo mueves a otra categoría y Brisa lo recuerda.
 
 ![Lanzador de programas](docs/lanzador.png)
 

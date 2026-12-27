@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Brisa")]
 [assembly: AssemblyProduct("Brisa")]
 [assembly: AssemblyDescription("Limpieza y privacidad para Windows, sin telemetría")]
-[assembly: AssemblyVersion("0.10.1.0")]
+[assembly: AssemblyVersion("0.11.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Brisa
@@ -267,16 +267,34 @@ namespace Brisa
         // ---------- Lanzador ----------
         List<LaunchItem> launchItems;
         bool loadingLauncher;
+        int kind = -1;                                   // -1: todas las categorías
+        LaunchItem menuItem;
         string PinFile { get { return Path.Combine(home, "favoritos.txt"); } }
+        string KindFile { get { return Path.Combine(home, "categorias.txt"); } }
 
         void WireLauncher()
         {
+            for (int i = -1; i < Launcher.Kinds.Length; i++)
+            {
+                int n = i; var r = new RadioButton { Content = n < 0 ? "Todos" : Launcher.Kinds[n], GroupName = "kind", Style = (Style)Window.FindResource("Seg"), IsChecked = n < 0 };
+                r.Checked += delegate { kind = n; FilterLauncher(); Get<ScrollViewer>("LaunchScroll").ScrollToTop(); };
+                Get<StackPanel>("KindList").Children.Add(r);
+            }
+            var menu = LauncherMenu();
             foreach (var n in new[] { "FavList", "LaunchList" })
-                Get<ItemsControl>(n).AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((s, e) =>
+            {
+                var list = Get<ItemsControl>(n); list.ContextMenu = menu;
+                list.ContextMenuOpening += (s, e) =>
+                {
+                    var over = e.OriginalSource as FrameworkElement; menuItem = over == null ? null : over.DataContext as LaunchItem;
+                    if (menuItem == null) e.Handled = true; else MarkMenu(menu);
+                };
+                list.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((s, e) =>
                 {
                     var b = e.OriginalSource as Button; if (b == null) return;
                     if (b.Name == "Pin") TogglePin((LaunchItem)b.DataContext); else OpenProgram((LaunchItem)b.DataContext);
                 }));
+            }
             var box = Get<TextBox>("LaunchSearch");
             box.TextChanged += delegate { FilterLauncher(); };
             box.KeyDown += (s, e) =>
@@ -285,6 +303,32 @@ namespace Brisa
                 var first = Found().FirstOrDefault(); if (first != null) OpenProgram(first);
             };
             Btn("LaunchRefresh").Click += async delegate { await LoadLauncher(); };
+        }
+
+        // Clic derecho (o la tecla Menú) sobre un programa: elegir su categoría.
+        ContextMenu LauncherMenu()
+        {
+            var menu = new ContextMenu();
+            for (int i = -1; i < Launcher.Kinds.Length; i++)
+            {
+                int n = i; var m = new MenuItem { Header = n < 0 ? "Categoría automática" : "Mover a " + Launcher.Kinds[n], Tag = n };
+                m.Click += delegate { SetKind(menuItem, n); }; menu.Items.Add(m);
+            }
+            return menu;
+        }
+
+        void MarkMenu(ContextMenu menu)
+        {
+            foreach (MenuItem m in menu.Items) { m.IsChecked = (int)m.Tag == menuItem.Kind; m.IsEnabled = (int)m.Tag >= 0 || menuItem.Chosen >= 0; }
+        }
+
+        void SetKind(LaunchItem i, int n)
+        {
+            if (i == null) return;
+            i.Chosen = n == i.Auto ? -1 : n; FilterLauncher();
+            Text("LaunchStatus").Text = i.Name + " está ahora en " + Launcher.Kinds[i.Kind] + ".";
+            try { Directory.CreateDirectory(home); File.WriteAllLines(KindFile, launchItems.Where(x => x.Chosen >= 0).Select(x => Launcher.Kinds[x.Chosen] + "\t" + x.Id)); }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
         public async Task LoadLauncher()
@@ -297,6 +341,11 @@ namespace Brisa
                 var items = await Task.Run(() => Launcher.Read());
                 var pins = new HashSet<string>(File.Exists(PinFile) ? File.ReadAllLines(PinFile) : new string[0]);
                 foreach (var i in items) i.Pinned = pins.Contains(i.Id);
+                if (File.Exists(KindFile)) foreach (var line in File.ReadAllLines(KindFile))
+                {
+                    var p = line.Split(new[] { '\t' }, 2); var it = p.Length < 2 ? null : items.FirstOrDefault(x => x.Id == p[1]);
+                    if (it != null) it.Chosen = Array.IndexOf(Launcher.Kinds, p[0]);
+                }
                 launchItems = items; FilterLauncher();
                 await Task.Run(() => Launcher.LoadIcons(items));
             }
@@ -307,6 +356,12 @@ namespace Brisa
 
         // Primero los que empiezan por lo que se escribió; se ignoran los acentos.
         IEnumerable<LaunchItem> Found()
+        {
+            var all = Matching().ToList(); var inKind = all.Where(i => kind < 0 || i.Kind == kind).ToList();
+            return inKind.Count > 0 || Get<TextBox>("LaunchSearch").Text.Trim() == "" ? inKind : all;   // si no está en la categoría, se busca en todas
+        }
+
+        IEnumerable<LaunchItem> Matching()
         {
             string q = Get<TextBox>("LaunchSearch").Text.Trim(); var c = System.Globalization.CultureInfo.CurrentCulture.CompareInfo;
             var opt = System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
@@ -319,10 +374,22 @@ namespace Brisa
             Text("LaunchHint").Visibility = Get<TextBox>("LaunchSearch").Text == "" ? Visibility.Visible : Visibility.Collapsed;
             if (launchItems == null) return;
             var found = Found().ToList(); var pins = found.Where(i => i.Pinned).ToList();
-            Get<ItemsControl>("FavList").ItemsSource = pins; Get<ItemsControl>("LaunchList").ItemsSource = found.Where(i => !i.Pinned).ToList();
+            Get<ItemsControl>("FavList").ItemsSource = pins;
+            bool searching = Get<TextBox>("LaunchSearch").Text.Trim() != "", elsewhere = kind >= 0 && found.Any(i => i.Kind != kind);
+            var rest = found.Where(i => !i.Pinned).ToList(); var sections = new List<LaunchSection>();
+            if (kind < 0 && !searching)
+                for (int k = 0; k < Launcher.Kinds.Length; k++) sections.Add(new LaunchSection { Title = Launcher.Kinds[k], Items = rest.Where(i => i.Kind == k).ToList() });
+            else sections.Add(new LaunchSection { Title = pins.Count > 0 ? "Los demás" : "", Items = rest });
+            Get<ItemsControl>("LaunchList").ItemsSource = sections.Where(s => s.Items.Count > 0).ToList();
+            foreach (RadioButton r in Get<StackPanel>("KindList").Children)
+            {
+                int n = Get<StackPanel>("KindList").Children.IndexOf(r) - 1;
+                r.Content = n < 0 ? "Todos" : Launcher.Kinds[n] + "  " + launchItems.Count(i => i.Kind == n);
+            }
             Get<StackPanel>("FavBox").Visibility = pins.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Text("LaunchStatus").Text = found.Count == 0 ? "No hay ningún programa con ese nombre."
-                : Fmt.Count(found.Count, "programa", "programas") + ". Haz clic para abrir; la estrella lo fija arriba.";
+            Text("LaunchStatus").Text = found.Count == 0 ? (searching ? "No hay ningún programa con ese nombre." : "No hay nada en esta categoría. Con clic derecho sobre un programa puedes moverlo aquí.")
+                : elsewhere ? "No está en " + Launcher.Kinds[kind] + "; esto es lo que hay en las demás categorías."
+                : Fmt.Count(found.Count, "programa", "programas") + ". Haz clic para abrir; con clic derecho cambias su categoría.";
         }
 
         void TogglePin(LaunchItem i)
