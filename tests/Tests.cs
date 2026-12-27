@@ -41,12 +41,13 @@ namespace Brisa
         {
             if (a[0] == "hub") return Hub(a[1]);
             if (a[0] == "auditoria") return Audit();
+            if (a[0] == "muneco") return Dummy(a[1]);
             shots = a[0];
             box = Path.Combine(Path.GetTempPath(), "BrisaTest_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(box);
             if (a.Length > 1 && a[1] == "look")
             {
-                try { if (a.Length > 2) { Updates(); Run(DriveUpdates); } else { Look(); Run(DriveLook); } }
+                try { if (a.Length > 2 && a[2] == "lanzador") { Restarting(); Launching(); Run(DriveLauncher); } else if (a.Length > 2) { Updates(); Run(DriveUpdates); } else { Look(); Run(DriveLook); } }
                 finally { Directory.Delete(box, true); Registry.CurrentUser.DeleteSubKeyTree(@"Software\BrisaTestLook", false); }
                 Console.WriteLine(failed == 0 ? "TODO OK" : failed + " FALLAS"); return failed;
             }
@@ -118,7 +119,8 @@ namespace Brisa
         // ---------- Personalizar: escritorio falso y rama falsa del registro ----------
         class FakeDesktop : IDesktop
         {
-            public string Wall = "4\nM1|C:\\a.jpg\nM2|C:\\b.jpg"; public int Cursors, Icons, Themes;
+            public string Wall = "4\nM1|C:\\a.jpg\nM2|C:\\b.jpg"; public int Cursors, Icons, Themes, Restarts; public string RestartError;
+            public void RestartExplorer() { System.Threading.Thread.Sleep(300); Restarts++; if (RestartError != null) throw new InvalidOperationException(RestartError); }
             public string CaptureWallpaper() { return Wall; }
             public void SetWallpaper(string p) { if (!File.Exists(p)) throw new FileNotFoundException(p); Wall = "4\nM1|" + p; }
             public void SetPosition(int p) { Wall = p + Wall.Substring(1); }
@@ -257,6 +259,12 @@ namespace Brisa
             Check(d.Wall.Contains("Océano.png") && d.Cursors == 1 && d.Icons == 1, "elegir en la interfaz aplica fondo, cursor e iconos");
             Check(((Button)w.FindName("CursorRestore")).Visibility == Visibility.Visible, "aparece «Volver al original»");
             Check(ShellFiles.GetIcon(at + @"\Escritorio\cmd.lnk").Contains("Accesos Violeta"), "la interfaz cambia los accesos directos");
+            Click(ui, "ExplorerButton"); await Task.Delay(200); Shot(ui, "13-explorador"); Check(d.Restarts == 0, "no reinicia el Explorador antes de confirmar");
+            Click(ui, "DialogCancel"); await Task.Delay(400); Check(d.Restarts == 0, "cancelar no reinicia el Explorador");
+            Click(ui, "ExplorerButton"); Click(ui, "DialogOk"); await Task.Delay(100); Check(!((Button)w.FindName("ExplorerButton")).IsEnabled, "el botón se bloquea mientras reinicia");
+            await Task.Delay(700); Check(d.Restarts == 1 && ((Button)w.FindName("ExplorerButton")).IsEnabled, "reinicia el Explorador una sola vez");
+            d.RestartError = "ocupado"; Click(ui, "ExplorerButton"); Click(ui, "DialogOk"); await Task.Delay(800);
+            Check(((TextBlock)w.FindName("DialogTitle")).Text == "No se pudo reiniciar" && ((TextBlock)w.FindName("DialogText")).Text == "ocupado", "explica si el Explorador no se cierra"); Click(ui, "DialogOk");
             Shot(ui, "10-look"); ui.SetTheme(false, 3); await Task.Delay(200); Shot(ui, "10-look-claro");
             foreach (var b in new[] { "WallRestore", "CursorRestore", "IconRestore" }) Click(ui, b); await Task.Delay(200);
             Check(!ShellFiles.GetIcon(at + @"\Escritorio\cmd.lnk").Contains("Accesos"), "la interfaz devuelve los accesos directos"); Unlock(at);
@@ -265,6 +273,67 @@ namespace Brisa
             w.Width = 900; w.Height = 600; ui.SetTheme(true, 2); await Task.Delay(300); Shot(ui, "10-look-minimo");
             for (int i = 0; i < Art.Scenes.Length; i += 1) Art.SavePng(Art.Render(Art.Scenes[i], 640, 360), Path.Combine(shots, "fondo-" + i + ".png"));
             w.Close();
+        }
+
+        // ---------- Reinicio ordenado, con un programa de prueba en lugar del Explorador ----------
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int RegisterApplicationRestart(string args, int flags);
+        static int Dummy(string log)
+        {
+            RegisterApplicationRestart("muneco \"" + log + "\"", 0);
+            var app = new Application(); var w = new Window { Left = -6000, Top = 0, ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+            w.Loaded += delegate { File.AppendAllText(log, "abierto " + Process.GetCurrentProcess().Id + "\n"); };
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(40) }; t.Tick += delegate { app.Shutdown(); }; t.Start();
+            app.Run(w); File.AppendAllText(log, "cerrado\n"); return 0;
+        }
+        static string[] Log(string f, int lines)
+        {
+            for (int i = 0; i < 60; i++) { try { if (File.Exists(f) && File.ReadAllLines(f).Length >= lines) break; } catch (IOException) { } System.Threading.Thread.Sleep(250); }
+            return File.Exists(f) ? File.ReadAllLines(f) : new string[0];
+        }
+        static void Restarting()
+        {
+            string log = box + @"\muneco.txt"; int before = Process.GetProcessesByName("explorer").Length;
+            var p = Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "muneco \"" + log + "\"") { UseShellExecute = false, CreateNoWindow = true });
+            Log(log, 1); bool gone = false;
+            bool closed = ExplorerRestart.Restart(new[] { p }, () => gone = p.HasExited);
+            var l = Log(log, 3); Console.WriteLine("      " + string.Join(", ", l));
+            Check(closed && gone, "cierra el programa y espera a que termine");
+            Check(l.Length == 3 && l[1] == "cerrado" && l[2].StartsWith("abierto ") && l[2] != l[0], "lo vuelve a abrir");
+            int id; if (l.Length == 3 && int.TryParse(l[2].Substring(8), out id)) try { using (var q = Process.GetProcessById(id)) { q.CloseMainWindow(); if (!q.WaitForExit(4000)) q.Kill(); } } catch (ArgumentException) { }
+            Check(Process.GetProcessesByName("explorer").Length == before, "no toca el Explorador real");
+        }
+
+        // ---------- Lanzador ----------
+        static void Launching()
+        {
+            foreach (var bad in new[] { "Uninstall Node.js|Microsoft.AutoGenerated.{56}", "Desinstalar Juego|Juego.App", "Web|https://a.b", "Ayuda|{6D}\\WinRAR\\WinRAR.chm", "Samples|{7C}\\SDK\\Samples", "Quitar|{7C}\\x\\unins002.exe", "X|a\" b" })
+                Check(!Launcher.IsProgram(bad.Split('|')[0], bad.Split('|')[1]), "no muestra «" + bad.Split('|')[0] + "»");
+            foreach (var ok in new[] { "Chrome|Chrome.WU2", "Juego|steam://rungameid/1", "Servicios|{1A}\\services.msc", "Fotos|Microsoft.Photos_8w!App", "Universo|{7C}\\universe.exe" })
+                Check(Launcher.IsProgram(ok.Split('|')[0], ok.Split('|')[1]), "muestra «" + ok.Split('|')[0] + "»");
+        }
+        static async Task DriveLauncher()
+        {
+            var opened = new List<string>(); Launcher.Open = i => { if (i.Name == "Calculadora") throw new InvalidOperationException("fallo"); opened.Add(i.Id); };
+            var ui = new Ui(box + @"\casa4\o.txt", new FakeDesktop(), LookRoot); var w = ui.Window;
+            w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -6000; w.Top = 0; w.ShowInTaskbar = false; w.ShowActivated = false; w.Show(); ui.SetTheme(true);
+            var sw = Stopwatch.StartNew(); ui.Go("Launch"); Func<string, List<LaunchItem>> items = n => (List<LaunchItem>)((ItemsControl)w.FindName(n)).ItemsSource;
+            while (items("LaunchList") == null && sw.ElapsedMilliseconds < 20000) await Task.Delay(20); long list = sw.ElapsedMilliseconds;
+            var loading = typeof(Ui).GetField("loadingLauncher", BindingFlags.NonPublic | BindingFlags.Instance); while ((bool)loading.GetValue(ui) && sw.ElapsedMilliseconds < 40000) await Task.Delay(50);
+            var all = items("LaunchList"); Console.WriteLine("      " + all.Count + " programas en " + list + " ms, iconos en " + sw.ElapsedMilliseconds + " ms; sin icono: " + string.Join(", ", all.Where(i => i.Icon == null).Select(i => i.Name)));
+            Check(all.Count > 20 && all.Count(i => i.Icon != null) > all.Count * 0.9, "lee programas e iconos reales"); await Task.Delay(300); Shot(ui, "14-lanzador");
+            Func<string, int, string, Button> tile = (l, i, b) => { var cp = (ContentPresenter)((ItemsControl)w.FindName(l)).ItemContainerGenerator.ContainerFromIndex(i); cp.ApplyTemplate(); return (Button)cp.ContentTemplate.FindName(b, cp); };
+            Action<Button> press = b => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            string id = all[2].Id; press(tile("LaunchList", 2, "Launch")); Check(opened.Count == 1 && opened[0] == id, "un clic abre ese programa");
+            foreach (int n in new[] { 5, 9, 12 }) { press(tile("LaunchList", n, "Pin")); await Task.Delay(50); }
+            Check(items("FavList").Count == 3 && opened.Count == 1 && File.ReadAllLines(box + @"\casa4\favoritos.txt").Length == 3, "la estrella fija sin abrir"); await Task.Delay(200); Shot(ui, "14-favoritos");
+            var box2 = (TextBox)w.FindName("LaunchSearch"); box2.Text = "configuracion"; await Task.Delay(200); Shot(ui, "14-buscar");
+            Action enter = () => box2.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(w), 0, System.Windows.Input.Key.Enter) { RoutedEvent = UIElement.KeyDownEvent });
+            enter(); Check(opened.Count == 2 && opened[1].Contains("immersivecontrolpanel"), "buscar sin acentos y pulsar Intro abre el primero");
+            box2.Text = "calculadora"; enter(); Check(((TextBlock)w.FindName("LaunchStatus")).Text.StartsWith("No se pudo abrir Calculadora"), "explica si no se pudo abrir");
+            box2.Text = "zzzz"; enter(); Check(opened.Count == 2, "sin resultados no abre nada"); box2.Text = "";
+            w.Width = 980; w.Height = 600; ui.SetTheme(false, 1); await Task.Delay(300); Shot(ui, "14-minimo"); w.Close();
+            var again = new Ui(box + @"\casa4\o.txt", new FakeDesktop(), LookRoot); await again.LoadLauncher();
+            Check(((List<LaunchItem>)((ItemsControl)again.Window.FindName("FavList")).ItemsSource).Count == 3, "recuerda los favoritos"); again.Window.Close();
         }
 
         // ---------- Actualizaciones: winget falso ----------
@@ -309,7 +378,7 @@ namespace Brisa
             Check(calls.Count == 0, "no consulta internet sin que lo pidas");
             Release.Fetch = () => "{\"tag_name\":\"v9.0.0\"}"; Click(ui, "VersionButton"); await Task.Delay(500); Shot(ui, "12-version");
             Check(((TextBlock)w.FindName("DialogTitle")).Text == "Hay una versión nueva: 9.0.0", "avisa de una versión nueva"); Click(ui, "DialogCancel");
-            Release.Fetch = () => "{\"tag_name\":\"v0.9.0\"}"; Click(ui, "VersionButton"); await Task.Delay(500);
+            Release.Fetch = () => "{\"tag_name\":\"v0.9.1\"}"; Click(ui, "VersionButton"); await Task.Delay(500);
             Check(((TextBlock)w.FindName("DialogTitle")).Text == "Tienes la última versión", "y también si está al día"); Click(ui, "DialogOk");
             ((RadioButton)w.FindName("SegUpdates")).IsChecked = true; await Task.Delay(500); Shot(ui, "11-actualizaciones");
             Check(((ListBox)w.FindName("AppsList")).Items.Count == 3 && ((Button)w.FindName("UpdateAll")).Visibility == Visibility.Visible, "muestra las versiones nuevas");

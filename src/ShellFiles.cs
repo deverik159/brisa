@@ -115,15 +115,15 @@ namespace Brisa
         }
 
         // ---------- Imagen del icono actual, sin la flecha de acceso directo ----------
-        public static BitmapSource Image(string file)
+        public static BitmapSource Image(string file, params int[] sizes)
         {
             // Si el programa solo tiene un icono pequeño, a 256 Windows lo devuelve diminuto dentro de un marco.
             BitmapSource last = null;
-            foreach (int n in new[] { 256, 48, 32 })
+            foreach (int n in sizes.Length > 0 ? sizes : new[] { 256, 48, 32 })
             {
                 double filled; var img = Image(file, n, out filled);
                 if (img != null) last = img;
-                if (img != null && filled > 0.12) return img;
+                if (img != null && filled > (n == 96 ? 0.35 : 0.12)) return img;   // a 96, uno de 48 ya ocupa la cuarta parte
             }
             return last;
         }

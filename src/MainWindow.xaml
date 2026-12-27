@@ -160,6 +160,24 @@
     </Style>
     <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Sub}"><Setter Property="FontSize" Value="12.5"/></Style>
 
+    <DataTemplate x:Key="LaunchTile">
+      <Grid Margin="0,0,10,10" Width="118" Height="112" Background="Transparent">
+        <Button x:Name="Launch" Style="{StaticResource Ghost}" Padding="8,10" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+          <StackPanel><Grid Width="40" Height="40">
+              <Border x:Name="Fallback" CornerRadius="9" Background="{DynamicResource Line}" Visibility="Collapsed"><TextBlock Text="{Binding Initial}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+              <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
+            <TextBlock Text="{Binding Name}" FontSize="12.5" Height="34" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,8,0,0"/></StackPanel></Button>
+        <Button x:Name="Pin" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Padding="6,5" Margin="3" HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" ToolTip="{Binding PinText}" AutomationProperties.Name="{Binding PinText}">
+          <TextBlock FontFamily="{StaticResource Icons}" Text="{Binding PinGlyph}" FontSize="13" Foreground="{DynamicResource Accent}"/></Button>
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Icon}" Value="{x:Null}"><Setter TargetName="Fallback" Property="Visibility" Value="Visible"/></DataTrigger>
+        <DataTrigger Binding="{Binding Pinned}" Value="True"><Setter TargetName="Pin" Property="Opacity" Value="1"/></DataTrigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pin" Property="Opacity" Value="1"/></Trigger>
+        <Trigger SourceName="Pin" Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pin" Property="Opacity" Value="1"/></Trigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
     <GroupStyle x:Key="Group">
       <GroupStyle.HeaderTemplate><DataTemplate>
         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="2,18,0,8"/>
@@ -188,6 +206,7 @@
         </StackPanel>
         <StackPanel>
           <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" Tag="&#xE80F;" Content="Inicio" IsChecked="True"/>
+          <RadioButton x:Name="NavLaunch" Style="{StaticResource Nav}" Tag="&#xE8A9;" Content="Lanzador"/>
           <RadioButton x:Name="NavClean" Style="{StaticResource Nav}" Tag="&#xEA99;" Content="Limpieza"/>
           <RadioButton x:Name="NavPrivacy" Style="{StaticResource Nav}" Tag="&#xE72E;" Content="Privacidad"/>
           <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Programas"/>
@@ -220,6 +239,31 @@
           <TextBlock Text="Programas" FontWeight="SemiBold"/><TextBlock x:Name="TileAppsText" Style="{StaticResource Small}" Margin="0,4,0,0" Text="Revisando…"/></StackPanel></Button>
       </UniformGrid>
     </Grid>
+
+    <!-- Lanzador -->
+    <DockPanel x:Name="PageLaunch" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Top" Margin="0,0,10,14">
+        <TextBlock Style="{StaticResource H1}" Text="Lanzador"/>
+        <TextBlock x:Name="LaunchStatus" Style="{StaticResource Sub}" Margin="0,4,0,16"/>
+        <DockPanel>
+          <Button x:Name="LaunchRefresh" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Padding="11,8" Margin="10,0,0,0" ToolTip="Actualizar la lista" AutomationProperties.Name="Actualizar la lista">
+            <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE72C;"/></Button>
+          <Border CornerRadius="8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Grid>
+            <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE721;" Foreground="{DynamicResource Muted}" Margin="12,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+            <TextBlock x:Name="LaunchHint" Text="Escribe un nombre y pulsa Intro" Foreground="{DynamicResource Muted}" Margin="38,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <TextBox x:Name="LaunchSearch" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}" Margin="35,0,8,0" VerticalContentAlignment="Center" AutomationProperties.Name="Buscar un programa para abrirlo"/>
+          </Grid></Border>
+        </DockPanel>
+      </StackPanel>
+      <ScrollViewer x:Name="LaunchScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <StackPanel x:Name="FavBox" Visibility="Collapsed" Margin="0,0,0,10"><TextBlock Text="Favoritos" Style="{StaticResource Small}" FontWeight="SemiBold" Margin="2,0,0,8"/>
+            <ItemsControl x:Name="FavList" Focusable="False" ItemTemplate="{StaticResource LaunchTile}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+            <TextBlock Text="Todos" Style="{StaticResource Small}" FontWeight="SemiBold" Margin="2,8,0,0"/></StackPanel>
+          <ItemsControl x:Name="LaunchList" Focusable="False" ItemTemplate="{StaticResource LaunchTile}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
 
     <!-- Limpieza -->
     <DockPanel x:Name="PageClean" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
@@ -453,7 +497,9 @@
               </Button>
               <DataTemplate.Triggers><DataTrigger Binding="{Binding Current}" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/></DataTrigger></DataTemplate.Triggers>
             </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-          <TextBlock x:Name="IconNote" Style="{StaticResource Small}" Foreground="{DynamicResource Warn}" Margin="2,0,10,0"/>
+          <TextBlock x:Name="IconNote" Style="{StaticResource Small}" Foreground="{DynamicResource Warn}" Margin="2,0,10,8"/>
+          <DockPanel Margin="0,0,10,0"><Button x:Name="ExplorerButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Reiniciar Explorador" Padding="14,7" Margin="16,0,0,0"/>
+            <TextBlock Style="{StaticResource Small}" Margin="2,0,0,0" VerticalAlignment="Center" Text="¿Sigues viendo algún icono antiguo? Reinicia el Explorador de Windows."/></DockPanel>
           <DockPanel Margin="0,26,10,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"><Button x:Name="ColorRestore" Style="{StaticResource Ghost}" Content="Volver al original" Padding="14,7" Margin="0,0,8,0"/><Button x:Name="MoreColors" Style="{StaticResource Ghost}" Content="Más colores" Padding="14,7"/></StackPanel>
             <StackPanel><TextBlock Text="Colores de Windows" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="El color de énfasis se elige en Configuración."/></StackPanel></DockPanel>
           <Border Background="{DynamicResource Card}" CornerRadius="10" Padding="18,13" Margin="0,0,10,6"><DockPanel><CheckBox x:Name="DarkSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" AutomationProperties.Name="Modo oscuro"/>

@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Brisa")]
 [assembly: AssemblyProduct("Brisa")]
 [assembly: AssemblyDescription("Limpieza y privacidad para Windows, sin telemetría")]
-[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyVersion("0.9.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Brisa
@@ -83,7 +83,7 @@ namespace Brisa
         {
             home = Path.GetDirectoryName(backupFile);
             store = new BackupStore(backupFile);
-            look = new Personalizer(home, store, desktop, registryRoot);
+            look = new Personalizer(home, store, desktop, registryRoot); desktopApi = desktop;
             brisaThemes = Themes.Select(t => new LookItem { Name = t[0], Swatch = new SolidColorBrush((Color)ColorConverter.ConvertFromString(t[1])) }).ToList();
             using (var s = Resource("MainWindow.xaml")) Window = (Window)XamlReader.Load(s);
             using (var s = Resource("icon.ico"))
@@ -188,7 +188,8 @@ namespace Brisa
             Btn("ElevateButton").Click += delegate { Elevate(); };
             if (Sys.IsAdmin) { Btn("ElevateButton").Visibility = Visibility.Collapsed; Text("AdminLabel").Visibility = Visibility.Visible; }
 
-            foreach (var n in new[] { "Home", "Clean", "Privacy", "Apps", "Look", "Keys" })
+            WireLauncher();
+            foreach (var n in new[] { "Home", "Launch", "Clean", "Privacy", "Apps", "Look", "Keys" })
             {
                 string page = n;
                 Get<RadioButton>("Nav" + n).Checked += delegate { Show(page); };
@@ -251,10 +252,89 @@ namespace Brisa
 
         void Show(string page)
         {
-            foreach (var n in new[] { "Home", "Clean", "Privacy", "Apps", "Look", "Keys", "Left" })
+            foreach (var n in new[] { "Home", "Launch", "Clean", "Privacy", "Apps", "Look", "Keys", "Left" })
                 Get<FrameworkElement>("Page" + n).Visibility = n == page ? Visibility.Visible : Visibility.Collapsed;
+            if (page == "Launch")
+            {
+                Window.Dispatcher.BeginInvoke(new Action(() => Get<TextBox>("LaunchSearch").Focus()), System.Windows.Threading.DispatcherPriority.Input);
+                if (launchItems == null) { var l = LoadLauncher(); }
+            }
             if (page == "Keys") FindKeyboard();
             if (page == "Look") { var t = LoadLook(); }
+        }
+
+        // ---------- Lanzador ----------
+        List<LaunchItem> launchItems;
+        bool loadingLauncher;
+        string PinFile { get { return Path.Combine(home, "favoritos.txt"); } }
+
+        void WireLauncher()
+        {
+            foreach (var n in new[] { "FavList", "LaunchList" })
+                Get<ItemsControl>(n).AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((s, e) =>
+                {
+                    var b = e.OriginalSource as Button; if (b == null) return;
+                    if (b.Name == "Pin") TogglePin((LaunchItem)b.DataContext); else OpenProgram((LaunchItem)b.DataContext);
+                }));
+            var box = Get<TextBox>("LaunchSearch");
+            box.TextChanged += delegate { FilterLauncher(); };
+            box.KeyDown += (s, e) =>
+            {
+                if (e.Key != System.Windows.Input.Key.Enter || box.Text.Trim() == "") return;
+                var first = Found().FirstOrDefault(); if (first != null) OpenProgram(first);
+            };
+            Btn("LaunchRefresh").Click += async delegate { await LoadLauncher(); };
+        }
+
+        public async Task LoadLauncher()
+        {
+            if (loadingLauncher) return;
+            loadingLauncher = true; Text("LaunchStatus").Text = "Leyendo los programas del menú Inicio…";
+            string error = null;
+            try
+            {
+                var items = await Task.Run(() => Launcher.Read());
+                var pins = new HashSet<string>(File.Exists(PinFile) ? File.ReadAllLines(PinFile) : new string[0]);
+                foreach (var i in items) i.Pinned = pins.Contains(i.Id);
+                launchItems = items; FilterLauncher();
+                await Task.Run(() => Launcher.LoadIcons(items));
+            }
+            catch (Exception ex) { error = ex.Message; }
+            loadingLauncher = false;
+            if (error != null) Text("LaunchStatus").Text = "No se pudieron leer los programas. " + error;
+        }
+
+        // Primero los que empiezan por lo que se escribió; se ignoran los acentos.
+        IEnumerable<LaunchItem> Found()
+        {
+            string q = Get<TextBox>("LaunchSearch").Text.Trim(); var c = System.Globalization.CultureInfo.CurrentCulture.CompareInfo;
+            var opt = System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
+            return (launchItems ?? new List<LaunchItem>()).Where(i => q == "" || c.IndexOf(i.Name, q, opt) >= 0)
+                .OrderByDescending(i => i.Pinned).ThenByDescending(i => q != "" && c.IsPrefix(i.Name, q, opt));
+        }
+
+        void FilterLauncher()
+        {
+            Text("LaunchHint").Visibility = Get<TextBox>("LaunchSearch").Text == "" ? Visibility.Visible : Visibility.Collapsed;
+            if (launchItems == null) return;
+            var found = Found().ToList(); var pins = found.Where(i => i.Pinned).ToList();
+            Get<ItemsControl>("FavList").ItemsSource = pins; Get<ItemsControl>("LaunchList").ItemsSource = found.Where(i => !i.Pinned).ToList();
+            Get<StackPanel>("FavBox").Visibility = pins.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Text("LaunchStatus").Text = found.Count == 0 ? "No hay ningún programa con ese nombre."
+                : Fmt.Count(found.Count, "programa", "programas") + ". Haz clic para abrir; la estrella lo fija arriba.";
+        }
+
+        void TogglePin(LaunchItem i)
+        {
+            i.Pinned = !i.Pinned; FilterLauncher();
+            try { Directory.CreateDirectory(home); File.WriteAllLines(PinFile, launchItems.Where(x => x.Pinned).Select(x => x.Id)); }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+
+        void OpenProgram(LaunchItem i)
+        {
+            try { Launcher.Open(i); Text("LaunchStatus").Text = "Abriendo " + i.Name + "…"; }
+            catch (Exception ex) { Text("LaunchStatus").Text = "No se pudo abrir " + i.Name + ". " + ex.Message; }
         }
 
         // ---------- Personalizar ----------
@@ -330,8 +410,22 @@ namespace Brisa
             Text("IconNote").Text = look.ApplyIcons(i, on("ScopeFolders"), on("ScopeShortcuts"), on("ScopePc"));
         }
 
+        readonly IDesktop desktopApi;
+
+        async Task RestartExplorer()
+        {
+            if (busy) return;
+            if (!await Ask("¿Reiniciar el Explorador?", "La barra de tareas y el escritorio desaparecerán unos segundos y se cerrarán las carpetas que tengas abiertas. Tus programas siguen abiertos.\n\nSi estás copiando o moviendo archivos, espera a que termine.", "Reiniciar", true)) return;
+            SetBusy(true); Btn("ExplorerButton").IsEnabled = false; Btn("ExplorerButton").Content = "Reiniciando…";
+            string error = null;
+            try { await Task.Run(() => desktopApi.RestartExplorer()); } catch (Exception ex) { error = ex.Message; }
+            Btn("ExplorerButton").Content = "Reiniciar Explorador"; Btn("ExplorerButton").IsEnabled = true; SetBusy(false);
+            if (error != null) await Ask("No se pudo reiniciar", error, "Entendido", false);
+        }
+
         void WireLook()
         {
+            Btn("ExplorerButton").Click += async delegate { await RestartExplorer(); };
             // Al llegar al final de la galería, la rueda sigue moviendo la página.
             var gallery = Get<ScrollViewer>("WallScroll");
             gallery.PreviewMouseWheel += (s, e) =>

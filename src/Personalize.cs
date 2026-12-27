@@ -23,6 +23,7 @@ namespace Brisa
         void RestoreWallpaper(string saved);
         void ReloadCursors();
         void RefreshIcons();
+        void RestartExplorer();
         void ThemeChanged();
     }
 
@@ -82,6 +83,7 @@ namespace Brisa
             try { Sys.Run(Sys.System32 + @"\ie4uinit.exe", "-show", out o); } catch (System.ComponentModel.Win32Exception) { }   // renueva la caché de iconos
             SHChangeNotify(0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero);
         }
+        public void RestartExplorer() { ExplorerRestart.Run(); }
         public void ThemeChanged()
         {
             IntPtr r; SendMessageTimeout(new IntPtr(0xFFFF), 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 300, out r);
@@ -391,7 +393,7 @@ namespace Brisa
                 if (i.Values.TryGetValue("Disco", out icon))
                     foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed))
                         Write("equipo", Explorer + @"DriveIcons\" + d.Name[0] + @"\DefaultIcon", "", icon, RegistryValueKind.String);
-                notes.Add("Las carpetas pueden tardar en cambiar: cierra sesión y vuelve a entrar.");
+                notes.Add("Las carpetas pueden tardar en cambiar. Si no lo ves, reinicia el Explorador.");
             }
             desktop.RefreshIcons();
             return string.Join(" ", notes);

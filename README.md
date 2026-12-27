@@ -34,6 +34,12 @@ En GitHub también puedes pulsar **Watch → Custom → Releases** para que te a
 
 ## Qué hace
 
+### Lanzador
+
+Los programas del menú Inicio, para abrirlos con un clic o escribiendo su nombre. Puedes fijar tus favoritos arriba. No muestra desinstaladores, manuales ni enlaces web.
+
+![Lanzador de programas](docs/lanzador.png)
+
 ### Limpieza
 
 Busca archivos temporales, cachés de gráficos, navegadores y aplicaciones, informes de error y descargas de Windows Update. Muestra cuánto ocupa cada cosa y borra solo lo que marques, después de confirmarlo.
@@ -56,7 +62,7 @@ Windows Home y Pro siempre envían un mínimo de datos obligatorios. Brisa lo re
 
 ### Personalizar
 
-Fondos de escritorio, cursores, iconos de Windows, carpetas y accesos directos, modo oscuro y transparencias. Puedes usar los packs incluidos o los tuyos. Cada apartado tiene **Volver al original**.
+Fondos de escritorio, cursores, iconos de Windows, carpetas y accesos directos, modo oscuro y transparencias. Puedes usar los packs incluidos o los tuyos. Cada apartado tiene **Volver al original**. Si algún icono antiguo no cambia, pulsa **Reiniciar Explorador**: cierra las carpetas abiertas y la barra de tareas vuelve en unos segundos.
 
 ![Sección Personalizar](docs/personalizar.png)
 
@@ -94,6 +100,8 @@ No hace falta instalar nada: usa el compilador que ya trae Windows. Descarga el 
 | `src/Privacy.cs` | Ajustes de privacidad y copia de los valores originales |
 | `src/Programs.cs`, `src/Leftovers.cs`, `src/Winget.cs` | Desinstalar, buscar restos y actualizar |
 | `src/Personalize.cs`, `src/ShellFiles.cs`, `src/Art.cs` | Fondos, cursores e iconos |
+| `src/ExplorerRestart.cs` | Reinicio ordenado del Explorador de Windows |
 | `src/Release.cs` | Aviso de versiones nuevas de Brisa |
+| `src/Launcher.cs` | Lista de programas para abrirlos |
 | `src/Keyboard.cs` | Detección del teclado AULA |
 | `tests/Tests.cs` | Pruebas con carpetas y ajustes falsos |
