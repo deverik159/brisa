@@ -1,0 +1,516 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Brisa" Width="1080" Height="720" MinWidth="980" MinHeight="600"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <BooleanToVisibilityConverter x:Key="Vis"/>
+
+    <Style x:Key="Focus">
+      <Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+        <Rectangle Margin="-3" RadiusX="10" RadiusY="10" StrokeThickness="2" Stroke="{DynamicResource Accent}"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Ghost" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="B" CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.75"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Ghost}">
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="24,10"/>
+    </Style>
+    <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource Ghost}">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="20,18"/>
+    </Style>
+
+    <Style x:Key="Caption" TargetType="Button">
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Width" Value="46"/><Setter Property="Height" Value="36"/>
+      <Setter Property="FontFamily" Value="{StaticResource Icons}"/><Setter Property="FontSize" Value="10"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="B" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Nav" TargetType="RadioButton">
+      <Setter Property="GroupName" Value="nav"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,2"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="B" CornerRadius="8" Background="Transparent" Padding="14,10">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="I" FontFamily="{StaticResource Icons}" FontSize="16" Text="{TemplateBinding Tag}" VerticalAlignment="Center" Width="30"/>
+            <ContentPresenter VerticalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="B" Property="Background" Value="{DynamicResource Card}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter TargetName="I" Property="Foreground" Value="{DynamicResource Accent}"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Seg" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="B" CornerRadius="6" Background="Transparent" Padding="14,6"><ContentPresenter VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Check" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Grid x:Name="G" Background="Transparent">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Border x:Name="B" Width="20" Height="20" CornerRadius="6" BorderThickness="1.5" BorderBrush="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,16,0">
+            <TextBlock x:Name="M" FontFamily="{StaticResource Icons}" Text="&#xE73E;" FontSize="12" Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+          </Border>
+          <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="B" Property="Background" Value="{DynamicResource Accent}"/><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+            <Setter TargetName="M" Property="Visibility" Value="Visible"/>
+          </Trigger>
+          <Trigger Property="IsChecked" Value="{x:Null}">
+            <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+            <Setter TargetName="M" Property="Text" Value="&#xE738;"/><Setter TargetName="M" Property="Foreground" Value="{DynamicResource Accent}"/>
+            <Setter TargetName="M" Property="Visibility" Value="Visible"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="G" Property="Opacity" Value="0.55"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Switch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border x:Name="B" Width="44" Height="24" CornerRadius="12" Background="{DynamicResource Line}">
+          <Ellipse x:Name="E" Width="16" Height="16" Fill="{DynamicResource Muted}" HorizontalAlignment="Left" Margin="4,0"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="B" Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter TargetName="E" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="E" Property="Fill" Value="{DynamicResource OnAccent}"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="10"/><Setter Property="MinWidth" Value="10"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+        <Track x:Name="PART_Track" IsDirectionReversed="True">
+          <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+          <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+          <Track.Thumb><Thumb MinHeight="36"><Thumb.Template><ControlTemplate TargetType="Thumb">
+            <Border CornerRadius="3" Margin="3,0,1,0" Background="{DynamicResource Muted}" Opacity="0.45"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+        </Track>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="H1" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/><Setter Property="FontSize" Value="28"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="Sub" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Sub}"><Setter Property="FontSize" Value="12.5"/></Style>
+
+    <GroupStyle x:Key="Group">
+      <GroupStyle.HeaderTemplate><DataTemplate>
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="2,18,0,8"/>
+      </DataTemplate></GroupStyle.HeaderTemplate>
+    </GroupStyle>
+  </Window.Resources>
+
+  <Grid x:Name="Root" Background="{DynamicResource Bg}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="224"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+    <Border Background="{DynamicResource Side}">
+      <DockPanel Margin="14,20,14,18">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,0,0,26">
+          <Image x:Name="Logo" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="Brisa" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+          <Button x:Name="ThemeButton" Style="{StaticResource Ghost}" Background="Transparent" HorizontalContentAlignment="Left" Padding="13,8"/>
+          <Button x:Name="ElevateButton" Style="{StaticResource Ghost}" Margin="0,8,0,0" HorizontalContentAlignment="Left" Padding="13,8"
+                  ToolTip="Reinicia Brisa con permisos para limpiar y ajustar todo el equipo">
+            <StackPanel Orientation="Horizontal"><TextBlock FontFamily="{StaticResource Icons}" Text="&#xE7EF;" FontSize="15" VerticalAlignment="Center" Width="26" Foreground="{DynamicResource Accent}"/><TextBlock Text="Abrir como admin."/></StackPanel>
+          </Button>
+          <Button x:Name="VersionButton" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Foreground="{DynamicResource Muted}" FontSize="12.5" HorizontalContentAlignment="Left" Padding="13,6" Margin="0,8,0,0"
+                  ToolTip="Buscar una versión nueva de Brisa en GitHub"/>
+          <TextBlock x:Name="AdminLabel" Style="{StaticResource Small}" Text="Modo administrador" Margin="14,4,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+        <StackPanel>
+          <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" Tag="&#xE80F;" Content="Inicio" IsChecked="True"/>
+          <RadioButton x:Name="NavClean" Style="{StaticResource Nav}" Tag="&#xEA99;" Content="Limpieza"/>
+          <RadioButton x:Name="NavPrivacy" Style="{StaticResource Nav}" Tag="&#xE72E;" Content="Privacidad"/>
+          <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Programas"/>
+          <RadioButton x:Name="NavLook" Style="{StaticResource Nav}" Tag="&#xE771;" Content="Personalizar"/>
+          <RadioButton x:Name="NavKeys" Style="{StaticResource Nav}" Tag="&#xE765;" Content="Teclado"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Inicio -->
+    <Grid x:Name="PageHome" Grid.Column="1" Margin="44,44,44,36">
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,24">
+        <Grid Width="270" Height="270">
+          <Border x:Name="RingHost"/>
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock x:Name="RingValue" FontFamily="{StaticResource Display}" FontSize="42" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="RingLabel" Style="{StaticResource Sub}" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="170"/>
+          </StackPanel>
+        </Grid>
+        <TextBlock x:Name="HomeStatus" Style="{StaticResource Sub}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,22,0,18" MinHeight="20"/>
+        <Button x:Name="HomeAction" Style="{StaticResource Primary}" HorizontalAlignment="Center" MinWidth="190" FontSize="15" Content="Analizar"/>
+      </StackPanel>
+      <UniformGrid Grid.Row="1" Columns="3" Margin="-7,0">
+        <Button x:Name="TileClean" Style="{StaticResource Tile}" Margin="7,0"><StackPanel>
+          <TextBlock Text="Limpieza" FontWeight="SemiBold"/><TextBlock x:Name="TileCleanText" Style="{StaticResource Small}" Margin="0,4,0,0" Text="Sin analizar"/></StackPanel></Button>
+        <Button x:Name="TilePrivacy" Style="{StaticResource Tile}" Margin="7,0"><StackPanel>
+          <TextBlock Text="Privacidad" FontWeight="SemiBold"/><TextBlock x:Name="TilePrivacyText" Style="{StaticResource Small}" Margin="0,4,0,0" Text="Revisando…"/></StackPanel></Button>
+        <Button x:Name="TileApps" Style="{StaticResource Tile}" Margin="7,0"><StackPanel>
+          <TextBlock Text="Programas" FontWeight="SemiBold"/><TextBlock x:Name="TileAppsText" Style="{StaticResource Small}" Margin="0,4,0,0" Text="Revisando…"/></StackPanel></Button>
+      </UniformGrid>
+    </Grid>
+
+    <!-- Limpieza -->
+    <DockPanel x:Name="PageClean" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Top" Margin="0,0,10,0">
+        <TextBlock Style="{StaticResource H1}" Text="Limpieza"/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="Marca lo que quieres borrar. Tus documentos, contraseñas y sesiones no se tocan."/>
+      </StackPanel>
+      <Border DockPanel.Dock="Bottom" Margin="0,14,10,0" Padding="20,14" CornerRadius="10" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+        <DockPanel>
+          <Button x:Name="CleanButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Limpiar"/>
+          <Button x:Name="ScanButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Analizar" Margin="12,0" Padding="18,10"/>
+          <TextBlock x:Name="CleanStatus" VerticalAlignment="Center" TextWrapping="Wrap" Text="Analiza tu equipo para ver cuánto espacio puedes liberar."/>
+        </DockPanel>
+      </Border>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <ItemsControl x:Name="CleanList" Margin="0,0,10,0" Focusable="False">
+          <ItemsControl.ItemTemplate><DataTemplate>
+            <Border Background="{DynamicResource Card}" CornerRadius="10" Padding="18,13" Margin="0,0,0,6">
+              <CheckBox Style="{StaticResource Check}" IsChecked="{Binding Selected}" IsEnabled="{Binding Allowed}" AutomationProperties.Name="{Binding Title}">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="20,0,0,0" MinWidth="110">
+                    <TextBlock Text="{Binding Status}" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="D" Text="{Binding Detail}" Style="{StaticResource Small}" HorizontalAlignment="Right"/>
+                  </StackPanel>
+                  <StackPanel><TextBlock Text="{Binding Title}" FontWeight="SemiBold"/><TextBlock Text="{Binding Description}" Style="{StaticResource Small}" Margin="0,2,0,0"/></StackPanel>
+                </DockPanel>
+              </CheckBox>
+            </Border>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding Blocked}" Value="True"><Setter TargetName="D" Property="Foreground" Value="{DynamicResource Warn}"/></DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+
+    <!-- Privacidad -->
+    <DockPanel x:Name="PagePrivacy" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,10,0">
+        <Button x:Name="ProtectAll" DockPanel.Dock="Right" Style="{StaticResource Primary}" VerticalAlignment="Bottom" Content="Activar todo" Margin="20,0,0,0"/>
+        <StackPanel>
+          <TextBlock Style="{StaticResource H1}" Text="Privacidad"/>
+          <TextBlock x:Name="PrivacyStatus" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+        </StackPanel>
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Small}" Margin="2,14,10,0"
+                 Text="Cada cambio se puede deshacer: Brisa recuerda el valor que tenías. Windows Update y Defender siguen funcionando igual."/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <ItemsControl x:Name="PrivacyList" Margin="0,0,10,0" Focusable="False">
+          <ItemsControl.ItemTemplate><DataTemplate>
+            <Border Background="{DynamicResource Card}" CornerRadius="10" Padding="18,13" Margin="0,0,0,6">
+              <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="20,0,0,0"
+                          IsChecked="{Binding Active, Mode=OneWay}" IsEnabled="{Binding Allowed}" AutomationProperties.Name="{Binding Title}"/>
+                <StackPanel>
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding Description}" Style="{StaticResource Small}" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="S" Text="{Binding Status}" FontSize="12.5" Foreground="{DynamicResource Warn}" Margin="0,5,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding Allowed}" Value="False"><Setter TargetName="S" Property="Foreground" Value="{DynamicResource Muted}"/></DataTrigger>
+              <DataTrigger Binding="{Binding Active}" Value="True"><Setter TargetName="S" Property="Foreground" Value="{DynamicResource Accent}"/></DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+
+    <!-- Programas -->
+    <DockPanel x:Name="PageApps" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Top" Margin="0,0,10,14">
+        <TextBlock Style="{StaticResource H1}" Text="Programas"/>
+        <TextBlock x:Name="AppsStatus" Style="{StaticResource Sub}" Margin="0,4,0,16"/>
+        <DockPanel>
+          <Border DockPanel.Dock="Left" CornerRadius="8" Background="{DynamicResource Card}" Padding="3"><StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="SegDesktop" GroupName="kind" Style="{StaticResource Seg}" Content="Escritorio" IsChecked="True"/>
+            <RadioButton x:Name="SegStore" GroupName="kind" Style="{StaticResource Seg}" Content="Microsoft Store"/>
+            <RadioButton x:Name="SegUpdates" GroupName="kind" Style="{StaticResource Seg}" Content="Actualizaciones"/></StackPanel></Border>
+          <Button x:Name="AppsRefresh" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Padding="11,8" Margin="10,0,0,0" ToolTip="Actualizar la lista" AutomationProperties.Name="Actualizar la lista">
+            <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE72C;"/></Button>
+          <Button x:Name="UpdateAll" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Actualizar todo" Padding="16,8" Margin="10,0,0,0" Visibility="Collapsed"/>
+          <Border x:Name="SortBox" DockPanel.Dock="Right" CornerRadius="8" Background="{DynamicResource Card}" Padding="3" Margin="10,0,0,0"><StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="SortName" GroupName="sort" Style="{StaticResource Seg}" Content="Nombre" IsChecked="True"/>
+            <RadioButton x:Name="SortSize" GroupName="sort" Style="{StaticResource Seg}" Content="Tamaño"/></StackPanel></Border>
+          <Border CornerRadius="8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="10,0,0,0">
+            <Grid>
+              <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE721;" Foreground="{DynamicResource Muted}" Margin="12,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <TextBlock x:Name="SearchHint" Text="Buscar" Foreground="{DynamicResource Muted}" Margin="38,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+              <TextBox x:Name="Search" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}" Margin="35,0,8,0" VerticalContentAlignment="Center" AutomationProperties.Name="Buscar programas"/>
+            </Grid>
+          </Border>
+        </DockPanel>
+      </StackPanel>
+      <CheckBox x:Name="AutoCheck" DockPanel.Dock="Bottom" Style="{StaticResource Check}" Margin="2,14,0,0" Visibility="Collapsed" Content="Buscar actualizaciones cada vez que abra Brisa"/>
+      <ListBox x:Name="AppsList" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling" KeyboardNavigation.TabNavigation="Continue">
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+          <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="{DynamicResource Text}"/>
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+        </Style></ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate><DataTemplate>
+          <Border Background="{DynamicResource Card}" CornerRadius="10" Padding="16,10" Margin="0,0,10,6">
+            <DockPanel>
+              <Grid Width="32" Height="32" Margin="0,0,16,0">
+                <Border x:Name="Fallback" CornerRadius="8" Background="{DynamicResource Line}" Visibility="Collapsed">
+                  <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/>
+              </Grid>
+              <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="{Binding ActionText}" Padding="14,6" VerticalAlignment="Center"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" VerticalAlignment="Center" Margin="16,0,18,0" MinWidth="66" TextAlignment="Right"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Icon}" Value="{x:Null}"><Setter TargetName="Fallback" Property="Visibility" Value="Visible"/></DataTrigger>
+          </DataTemplate.Triggers>
+        </DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Restos de un programa -->
+    <DockPanel x:Name="PageLeft" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Top" Margin="0,0,10,16">
+        <TextBlock x:Name="LeftTitle" Style="{StaticResource H1}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="Despliega cada carpeta para revisar sus archivos. Lo que solo coincide por nombre viene sin marcar: puede guardar partidas o ajustes tuyos."/>
+      </StackPanel>
+      <Border DockPanel.Dock="Bottom" Margin="0,14,10,0" Padding="20,14" CornerRadius="10" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+        <DockPanel>
+          <Button x:Name="LeftDelete" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Enviar a la papelera"/>
+          <Button x:Name="LeftSkip" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Dejar todo" Margin="12,0" Padding="18,10"/>
+          <TextBlock x:Name="LeftStatus" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+      </Border>
+      <TreeView x:Name="LeftTree" Background="Transparent" BorderThickness="0" Padding="0" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyboardNavigation.TabNavigation="Continue">
+        <TreeView.ItemContainerStyle><Style TargetType="TreeViewItem">
+          <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/><Setter Property="Focusable" Value="False"/>
+          <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TreeViewItem">
+            <StackPanel>
+              <Border Background="{DynamicResource Card}" CornerRadius="8" Padding="8,8,12,8" Margin="0,0,10,4">
+                <DockPanel>
+                  <ToggleButton x:Name="T" Width="28" Height="28" Cursor="Hand" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="Desplegar">
+                    <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent">
+                      <TextBlock x:Name="C" FontFamily="{StaticResource Icons}" FontSize="11" Text="&#xE76C;" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                      <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="C" Property="Text" Value="&#xE70D;"/></Trigger></ControlTemplate.Triggers>
+                    </ControlTemplate></ToggleButton.Template>
+                  </ToggleButton>
+                  <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                </DockPanel>
+              </Border>
+              <ItemsPresenter x:Name="K" Margin="30,0,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="HasItems" Value="False"><Setter TargetName="T" Property="Visibility" Value="Hidden"/></Trigger>
+              <Trigger Property="IsExpanded" Value="True"><Setter TargetName="K" Property="Visibility" Value="Visible"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate></Setter.Value></Setter>
+        </Style></TreeView.ItemContainerStyle>
+        <TreeView.ItemTemplate><HierarchicalDataTemplate ItemsSource="{Binding Children}">
+          <DockPanel>
+            <CheckBox x:Name="Box" DockPanel.Dock="Left" Style="{StaticResource Check}" IsChecked="{Binding Checked}" Margin="4,0,-4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+            <Button x:Name="Open" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Padding="8,5" Margin="8,0,0,0" ToolTip="Mostrar en el Explorador" AutomationProperties.Name="Mostrar en el Explorador">
+              <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE8A7;" FontSize="13" Foreground="{DynamicResource Muted}"/></Button>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+            <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource Icons}" Text="{Binding Glyph}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+              <TextBlock x:Name="Why" Text="{Binding Reason}" Style="{StaticResource Small}"/>
+            </StackPanel>
+          </DockPanel>
+          <HierarchicalDataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Reason}" Value="{x:Null}"><Setter TargetName="Why" Property="Visibility" Value="Collapsed"/></DataTrigger>
+            <DataTrigger Binding="{Binding Real}" Value="False"><Setter TargetName="Box" Property="Visibility" Value="Hidden"/><Setter TargetName="Open" Property="Visibility" Value="Hidden"/></DataTrigger>
+          </HierarchicalDataTemplate.Triggers>
+        </HierarchicalDataTemplate></TreeView.ItemTemplate>
+      </TreeView>
+    </DockPanel>
+
+    <!-- Personalizar -->
+    <DockPanel x:Name="PageLook" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Top" Margin="0,0,10,0">
+        <TextBlock Style="{StaticResource H1}" Text="Personalizar"/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="Elige y se aplica al momento. Brisa guarda lo que tenías para que puedas volver."/>
+      </StackPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <DockPanel Margin="0,26,10,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"><Button x:Name="WallRestore" Style="{StaticResource Ghost}" Content="Volver al original" Padding="14,7" Margin="0,0,8,0"/><Button x:Name="WallPick" Style="{StaticResource Ghost}" Content="Elegir imagen…" Padding="14,7"/></StackPanel>
+            <StackPanel><TextBlock Text="Fondo de escritorio" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Los primeros los dibuja Brisa en 4K; los demás vienen con Windows."/></StackPanel></DockPanel>
+          <TextBlock x:Name="WallNote" Foreground="{DynamicResource Warn}" TextWrapping="Wrap" Margin="0,0,10,12" Text="Wallpaper Engine está abierto y tapa el fondo de Windows. Ciérralo para ver el que elijas aquí."/>
+          <ScrollViewer x:Name="WallScroll" MaxHeight="244" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,10,0">
+          <ItemsControl x:Name="WallList" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Button x:Name="B" Style="{StaticResource Ghost}" Padding="4" Margin="0,0,10,10" Width="172" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                <Image Source="{Binding Preview}" Height="92" Stretch="UniformToFill"/>
+              </Button>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding Current}" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </ScrollViewer>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0"><TextBlock Text="Ajuste" Style="{StaticResource Sub}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <Button x:Name="PosFill" Style="{StaticResource Ghost}" Content="Rellenar" Padding="12,6" Margin="0,0,8,0"/><Button x:Name="PosFit" Style="{StaticResource Ghost}" Content="Ajustar" Padding="12,6" Margin="0,0,8,0"/><Button x:Name="PosCenter" Style="{StaticResource Ghost}" Content="Centrar" Padding="12,6" Margin="0,0,8,0"/><Button x:Name="PosSpan" Style="{StaticResource Ghost}" Content="Todas las pantallas" Padding="12,6" Margin="0,0,8,0"/></StackPanel>
+          <DockPanel Margin="0,26,10,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"><Button x:Name="CursorRestore" Style="{StaticResource Ghost}" Content="Volver al original" Padding="14,7" Margin="0,0,8,0"/><Button x:Name="CursorPick" Style="{StaticResource Ghost}" Content="Usar un pack…" Padding="14,7"/></StackPanel>
+            <StackPanel><TextBlock Text="Cursor del mouse" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="También puedes usar un pack descargado: abre uno de sus archivos."/></StackPanel></DockPanel>
+          <ItemsControl x:Name="CursorList" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Button x:Name="B" Style="{StaticResource Ghost}" Padding="14,12" Margin="0,0,10,10" Width="150" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                <StackPanel><ItemsControl ItemsSource="{Binding Previews}" Focusable="False" HorizontalAlignment="Center"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate><Border Background="#7C878D" CornerRadius="7" Margin="2,0" Padding="2"><Image Source="{Binding}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  <TextBlock Text="{Binding Name}" FontSize="12.5" HorizontalAlignment="Center" Margin="0,8,0,0"/></StackPanel>
+              </Button>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding Current}" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <DockPanel Margin="0,26,10,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"><Button x:Name="IconRestore" Style="{StaticResource Ghost}" Content="Volver al original" Padding="14,7" Margin="0,0,8,0"/><Button x:Name="IconPick" Style="{StaticResource Ghost}" Content="Usar un pack…" Padding="14,7"/></StackPanel>
+            <StackPanel><TextBlock Text="Iconos de Windows" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Este equipo, Red y la Papelera, más lo que marques aquí abajo."/></StackPanel></DockPanel>
+          <WrapPanel Margin="2,0,0,6">
+            <CheckBox x:Name="ScopeFolders" Style="{StaticResource Check}" IsChecked="True" Content="Carpetas personales" Margin="0,0,22,8"/>
+            <CheckBox x:Name="ScopeShortcuts" Style="{StaticResource Check}" IsChecked="True" Content="Accesos directos del escritorio" Margin="0,0,22,8"/>
+            <CheckBox x:Name="ScopePc" Style="{StaticResource Check}" IsChecked="True" Content="Todas las carpetas y discos (administrador)" Margin="0,0,22,8"/>
+          </WrapPanel>
+          <ItemsControl x:Name="IconList" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Button x:Name="B" Style="{StaticResource Ghost}" Padding="14,12" Margin="0,0,10,10" Width="150" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                <StackPanel><ItemsControl ItemsSource="{Binding Previews}" Focusable="False" HorizontalAlignment="Center"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate><Image Source="{Binding}" Width="32" Height="32" Margin="4,0" RenderOptions.BitmapScalingMode="HighQuality"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  <TextBlock Text="{Binding Name}" FontSize="12.5" HorizontalAlignment="Center" Margin="0,8,0,0"/></StackPanel>
+              </Button>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding Current}" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <TextBlock x:Name="IconNote" Style="{StaticResource Small}" Foreground="{DynamicResource Warn}" Margin="2,0,10,0"/>
+          <DockPanel Margin="0,26,10,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"><Button x:Name="ColorRestore" Style="{StaticResource Ghost}" Content="Volver al original" Padding="14,7" Margin="0,0,8,0"/><Button x:Name="MoreColors" Style="{StaticResource Ghost}" Content="Más colores" Padding="14,7"/></StackPanel>
+            <StackPanel><TextBlock Text="Colores de Windows" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="El color de énfasis se elige en Configuración."/></StackPanel></DockPanel>
+          <Border Background="{DynamicResource Card}" CornerRadius="10" Padding="18,13" Margin="0,0,10,6"><DockPanel><CheckBox x:Name="DarkSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" AutomationProperties.Name="Modo oscuro"/>
+            <StackPanel><TextBlock Text="Modo oscuro" FontWeight="SemiBold"/><TextBlock Text="Para Windows y las aplicaciones compatibles." Style="{StaticResource Small}" Margin="0,2,0,0"/></StackPanel></DockPanel></Border>
+          <Border Background="{DynamicResource Card}" CornerRadius="10" Padding="18,13" Margin="0,0,10,6"><DockPanel><CheckBox x:Name="GlassSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" AutomationProperties.Name="Transparencias"/>
+            <StackPanel><TextBlock Text="Transparencias" FontWeight="SemiBold"/><TextBlock Text="Efecto translúcido en la barra de tareas y el menú Inicio." Style="{StaticResource Small}" Margin="0,2,0,0"/></StackPanel></DockPanel></Border>
+          <DockPanel Margin="0,26,10,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"></StackPanel>
+            <StackPanel><TextBlock Text="Colores de Brisa" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Solo cambia esta aplicación."/></StackPanel></DockPanel>
+          <ItemsControl x:Name="ThemeList" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Button x:Name="B" Style="{StaticResource Ghost}" Padding="14,12" Margin="0,0,10,10" Width="112" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                <StackPanel><Ellipse Width="30" Height="30" Fill="{Binding Swatch}"/><TextBlock Text="{Binding Name}" FontSize="12.5" HorizontalAlignment="Center" Margin="0,8,0,0"/></StackPanel>
+              </Button>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding Current}" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+
+    <!-- Teclado -->
+    <StackPanel x:Name="PageKeys" Grid.Column="1" Margin="44,44,44,24" Visibility="Collapsed">
+      <TextBlock Style="{StaticResource H1}" Text="Teclado"/>
+      <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,22" Text="Configura tu teclado AULA con su herramienta oficial, AULA HUB."/>
+      <Border Background="{DynamicResource Card}" CornerRadius="10" Padding="24,22">
+        <DockPanel>
+          <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE765;" FontSize="38" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,22,0"/>
+          <Button x:Name="KeysRefresh" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Padding="11,8" VerticalAlignment="Center" Margin="16,0,0,0" ToolTip="Buscar de nuevo" AutomationProperties.Name="Buscar el teclado de nuevo">
+            <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE72C;"/></Button>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="KeysName" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="KeysStatus" Style="{StaticResource Sub}" Margin="0,3,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Button x:Name="KeysOpen" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,20,0,22" Content="Abrir AULA HUB"/>
+      <TextBlock Style="{StaticResource Sub}" LineHeight="21" Text="La primera vez, pulsa el botón de conexión en AULA HUB y elige tu teclado en la lista. Después se recuerda."/>
+      <TextBlock Style="{StaticResource Sub}" LineHeight="21" Margin="0,10,0,0" Text="AULA HUB es una página web de AULA y sí se conecta a internet. Se abre aparte, sin acceso a tu navegador habitual. Brisa solo usa internet cuando buscas actualizaciones."/>
+    </StackPanel>
+
+    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+      <Button x:Name="MinButton" Style="{StaticResource Caption}" Content="&#xE921;" AutomationProperties.Name="Minimizar"/>
+      <Button x:Name="MaxButton" Style="{StaticResource Caption}" Content="&#xE922;" AutomationProperties.Name="Maximizar"/>
+      <Button x:Name="CloseButton" Style="{StaticResource Caption}" Content="&#xE8BB;" AutomationProperties.Name="Cerrar"/>
+    </StackPanel>
+
+    <!-- Confirmaciones y avisos -->
+    <Grid x:Name="Overlay" Grid.ColumnSpan="2" Visibility="Collapsed" Background="#99000000" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Width="440" VerticalAlignment="Center" HorizontalAlignment="Center" CornerRadius="14" Padding="28,26" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+        <StackPanel>
+          <TextBlock x:Name="DialogTitle" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" Margin="0,10,0,24" Focusable="False"><TextBlock x:Name="DialogText" Style="{StaticResource Sub}" LineHeight="21"/></ScrollViewer>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="DialogCancel" Style="{StaticResource Ghost}" Content="Cancelar" IsCancel="True" Margin="0,0,10,0" Padding="18,10"/>
+            <Button x:Name="DialogOk" Style="{StaticResource Primary}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
