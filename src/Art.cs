@@ -171,6 +171,12 @@ namespace Brisa
         }
         public static void SaveApp(BitmapSource app, Color a, Color b, string file) { SaveSizes(file, n => RenderApp(app, a, b, n)); }
 
+        // Una imagen de la tienda convertida en icono de Windows.
+        public static void SavePicture(BitmapSource s, string file)
+        {
+            SaveSizes(file, n => { var t = new TransformedBitmap(s, new ScaleTransform((double)n / s.PixelWidth, (double)n / s.PixelHeight)); t.Freeze(); return t; });
+        }
+
         // Escribe .ico (tipo 1) o .cur (tipo 2), que solo se diferencian en el punto activo.
         static void Pack(string file, short type, List<BitmapSource> frames, double hx, double hy)
         {

@@ -290,6 +290,18 @@ namespace Brisa
             return CursorItem(Path.GetFileName(folder), Complete(Import("cursores", folder, map)));
         }
 
+        // Packs de la tienda: cada archivo se llama como la función que cumple.
+        public static LookItem StorePack(string name, string dir, bool cursors)
+        {
+            var map = Directory.GetFiles(dir).Where(f => Regex.IsMatch(f, cursors ? @"(?i)\.(cur|ani)$" : @"(?i)\.ico$")).ToDictionary(f => Path.GetFileNameWithoutExtension(f), f => f);
+            if (cursors) return CursorItem(name, Complete(map));
+            return new LookItem { Name = name, Values = map, Previews = new[] { "Equipo", "Carpeta", "Vacia", "Descargas", "Musica", "Documentos" }.Where(map.ContainsKey).Take(3).Select(k => Thumb(map[k], 64)).ToList() };
+        }
+        public static LookItem StorePhoto(string file)
+        {
+            return new LookItem { Name = Regex.Replace(Path.GetFileNameWithoutExtension(file), " [0-9a-f]{8}$", ""), File = file, Previews = new List<ImageSource> { Thumb(file, 340) } };
+        }
+
         // Copia el pack para que siga funcionando aunque se borre la descarga.
         Dictionary<string, string> Import(string kind, string folder, Dictionary<string, string> map)
         {

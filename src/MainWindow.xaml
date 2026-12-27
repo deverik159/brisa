@@ -211,6 +211,7 @@
           <RadioButton x:Name="NavPrivacy" Style="{StaticResource Nav}" Tag="&#xE72E;" Content="Privacidad"/>
           <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Programas"/>
           <RadioButton x:Name="NavLook" Style="{StaticResource Nav}" Tag="&#xE771;" Content="Personalizar"/>
+          <RadioButton x:Name="NavStore" Style="{StaticResource Nav}" Tag="&#xE719;" Content="Tienda"/>
           <RadioButton x:Name="NavKeys" Style="{StaticResource Nav}" Tag="&#xE765;" Content="Teclado"/>
         </StackPanel>
       </DockPanel>
@@ -517,6 +518,36 @@
             </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
         </StackPanel>
       </ScrollViewer>
+    </DockPanel>
+
+    <!-- Tienda -->
+    <DockPanel x:Name="PageStore" Grid.Column="1" Margin="44,44,34,24" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Top" Margin="0,0,10,14">
+        <TextBlock Style="{StaticResource H1}" Text="Tienda"/>
+        <TextBlock x:Name="StoreStatus" Style="{StaticResource Sub}" Margin="0,4,0,16"/>
+        <WrapPanel>
+          <Border CornerRadius="8" Background="{DynamicResource Card}" Padding="3" Margin="0,0,14,8"><StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="StoreCursors" GroupName="store" Style="{StaticResource Seg}" Content="Cursores" IsChecked="True"/>
+            <RadioButton x:Name="StoreIcons" GroupName="store" Style="{StaticResource Seg}" Content="Iconos"/>
+            <RadioButton x:Name="StorePhotos" GroupName="store" Style="{StaticResource Seg}" Content="Fondos"/></StackPanel></Border>
+          <Border x:Name="TopicBox" CornerRadius="8" Background="{DynamicResource Card}" Padding="3" Margin="0,0,0,8" Visibility="Collapsed"><StackPanel x:Name="TopicList" Orientation="Horizontal"/></Border>
+        </WrapPanel>
+      </StackPanel>
+      <ScrollViewer x:Name="StoreScroll" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel>
+        <ItemsControl x:Name="StoreList" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate>
+            <Border Width="242" Margin="0,0,10,10" CornerRadius="10" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"><StackPanel>
+              <Border Height="124" CornerRadius="9,9,0,0" Background="{DynamicResource Line}" ClipToBounds="True" Margin="1,1,1,0"><Image Source="{Binding Preview}" Stretch="{Binding Fit}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/></Border>
+              <StackPanel Margin="14,10,10,12">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                <TextBlock Text="{Binding Credit}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Credit}" Margin="0,2,0,8"/>
+                <DockPanel><Button x:Name="Get" DockPanel.Dock="Left" Style="{StaticResource Ghost}" Content="{Binding ActionText}" IsEnabled="{Binding Ready}" Padding="14,6"/>
+                  <Button x:Name="Source" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Padding="8,6" ToolTip="Ver la página del autor" AutomationProperties.Name="Ver la página del autor"><TextBlock FontFamily="{StaticResource Icons}" Text="&#xE8A7;" FontSize="13" Foreground="{DynamicResource Muted}"/></Button>
+                  <TextBlock Text="{Binding SizeText}" Style="{StaticResource Small}" Margin="12,0,0,0" VerticalAlignment="Center"/></DockPanel>
+              </StackPanel></StackPanel></Border>
+          </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        <Button x:Name="StoreMore" Style="{StaticResource Ghost}" Content="Ver más" HorizontalAlignment="Left" Padding="18,8" Margin="0,4,0,8" Visibility="Collapsed"/>
+      </StackPanel></ScrollViewer>
     </DockPanel>
 
     <!-- Teclado -->

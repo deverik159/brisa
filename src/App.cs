@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Brisa")]
 [assembly: AssemblyProduct("Brisa")]
 [assembly: AssemblyDescription("Limpieza y privacidad para Windows, sin telemetría")]
-[assembly: AssemblyVersion("0.9.1.0")]
+[assembly: AssemblyVersion("0.10.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Brisa
@@ -188,8 +188,8 @@ namespace Brisa
             Btn("ElevateButton").Click += delegate { Elevate(); };
             if (Sys.IsAdmin) { Btn("ElevateButton").Visibility = Visibility.Collapsed; Text("AdminLabel").Visibility = Visibility.Visible; }
 
-            WireLauncher();
-            foreach (var n in new[] { "Home", "Launch", "Clean", "Privacy", "Apps", "Look", "Keys" })
+            WireLauncher(); WireStore();
+            foreach (var n in new[] { "Home", "Launch", "Clean", "Privacy", "Apps", "Look", "Store", "Keys" })
             {
                 string page = n;
                 Get<RadioButton>("Nav" + n).Checked += delegate { Show(page); };
@@ -252,7 +252,7 @@ namespace Brisa
 
         void Show(string page)
         {
-            foreach (var n in new[] { "Home", "Launch", "Clean", "Privacy", "Apps", "Look", "Keys", "Left" })
+            foreach (var n in new[] { "Home", "Launch", "Clean", "Privacy", "Apps", "Look", "Store", "Keys", "Left" })
                 Get<FrameworkElement>("Page" + n).Visibility = n == page ? Visibility.Visible : Visibility.Collapsed;
             if (page == "Launch")
             {
@@ -261,6 +261,7 @@ namespace Brisa
             }
             if (page == "Keys") FindKeyboard();
             if (page == "Look") { var t = LoadLook(); }
+            if (page == "Store") { var t = ShowStore(); }
         }
 
         // ---------- Lanzador ----------
@@ -337,6 +338,100 @@ namespace Brisa
             catch (Exception ex) { Text("LaunchStatus").Text = "No se pudo abrir " + i.Name + ". " + ex.Message; }
         }
 
+        // ---------- Tienda ----------
+        List<StoreItem> packs, photos;
+        List<StoreItem> Packs { get { return packs ?? (packs = Store.Packs(home)); } }
+        int topic, photoOffset, photoRequest;
+
+        List<LookItem> StorePhotos()
+        {
+            var list = new List<LookItem>(); string dir = Store.PhotoDir(home);
+            if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "*.jpg")) try { list.Add(Personalizer.StorePhoto(f)); } catch (Exception) { }
+            return list;
+        }
+
+        void WireStore()
+        {
+            for (int i = 0; i < Store.Topics.Length; i++)
+            {
+                int n = i; var r = new RadioButton { Content = Store.Topics[i][0], GroupName = "topic", Style = (Style)Window.FindResource("Seg"), IsChecked = i == 0 };
+                r.Checked += async delegate { topic = n; await LoadPhotos(false); };
+                Get<StackPanel>("TopicList").Children.Add(r);
+            }
+            foreach (var n in new[] { "StoreCursors", "StoreIcons", "StorePhotos" }) Get<RadioButton>(n).Checked += async delegate { await ShowStore(); };
+            Btn("StoreMore").Click += async delegate { await LoadPhotos(true); };
+            Get<ItemsControl>("StoreList").AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(async (s, e) =>
+            {
+                var b = e.OriginalSource as Button; if (b == null) return; var i = (StoreItem)b.DataContext;
+                if (b.Name == "Source") { if (Store.Allowed(i.Page)) Process.Start(new ProcessStartInfo(i.Page) { UseShellExecute = true }); }
+                else await UseStore(i);
+            }));
+        }
+
+        async Task ShowStore()
+        {
+            bool isPhotos = Get<RadioButton>("StorePhotos").IsChecked == true; string kind = Get<RadioButton>("StoreIcons").IsChecked == true ? "icono" : "cursor";
+            Get<Border>("TopicBox").Visibility = isPhotos ? Visibility.Visible : Visibility.Collapsed;
+            if (isPhotos) { if (photos == null) await LoadPhotos(false); else ShowPhotos(); return; }
+            photoRequest++; Btn("StoreMore").Visibility = Visibility.Collapsed;
+            var list = Packs.Where(p => p.Kind == kind).ToList();
+            Get<ItemsControl>("StoreList").ItemsSource = list; Get<ScrollViewer>("StoreScroll").ScrollToTop();
+            Text("StoreStatus").Text = Fmt.Count(list.Count, "pack gratuito", "packs gratuitos") + " con licencia abierta. Se descargan de la página de cada autor.";
+        }
+
+        void ShowPhotos()
+        {
+            if (Get<RadioButton>("StorePhotos").IsChecked != true) return;
+            Get<ItemsControl>("StoreList").ItemsSource = photos.ToList();
+            Btn("StoreMore").Visibility = photoOffset >= 0 ? Visibility.Visible : Visibility.Collapsed;
+            Text("StoreStatus").Text = "Fotos destacadas de Wikimedia Commons, gratuitas y con licencia abierta.";
+        }
+
+        async Task LoadPhotos(bool more)
+        {
+            int request = ++photoRequest, offset = more ? photoOffset : 0;
+            if (!more) { photos = null; Get<ItemsControl>("StoreList").ItemsSource = null; Get<ScrollViewer>("StoreScroll").ScrollToTop(); }
+            Btn("StoreMore").Visibility = Visibility.Collapsed; Text("StoreStatus").Text = "Buscando fotos en Wikimedia Commons…";
+            List<StoreItem> found = null; string error = null; string words = Store.Topics[topic][1];
+            try { found = await Task.Run(() => Store.Photos(home, words, ref offset)); } catch (Exception ex) { error = ex.Message; }
+            if (request != photoRequest) return;   // mientras tanto se eligió otra cosa
+            if (error != null) { Text("StoreStatus").Text = "No se pudieron cargar las fotos. " + error; Btn("StoreMore").Visibility = Visibility.Visible; return; }
+            photos = (more && photos != null ? photos : new List<StoreItem>()).Concat(found).GroupBy(p => p.Id).Select(g => g.First()).ToList(); photoOffset = offset;
+            ShowPhotos();
+            await Task.Run(() => Store.LoadThumbs(found));
+        }
+
+        async Task UseStore(StoreItem i)
+        {
+            if (i.Working) return;
+            i.Working = true; string error = null, path = null; LookItem item = null; bool cursor = i.Kind == "cursor", photo = i.Kind == "fondo";
+            Text("StoreStatus").Text = (i.Installed ? "Aplicando " : "Descargando ") + i.Name + "…";
+            try
+            {
+                path = await Task.Run(() => photo ? Store.InstallPhoto(home, i) : Store.InstallPack(home, i));
+                item = photo ? Personalizer.StorePhoto(path) : Personalizer.StorePack(i.Name, path, cursor);
+            }
+            catch (Exception ex) { error = ex.Message; }
+            i.Working = false;
+            if (error != null) { Text("StoreStatus").Text = "No se instaló " + i.Name + "."; await Ask("No se pudo instalar " + i.Name, error, "Entendido", false); return; }
+            i.Installed = true;
+            // También queda en Personalizar, junto a los demás.
+            var list = photo ? walls : cursor ? cursors : icons; string control = photo ? "WallList" : cursor ? "CursorList" : "IconList";
+            if (list != null)
+            {
+                var old = list.FirstOrDefault(x => photo ? x.File == path : x.Name == i.Name);
+                if (old != null) item = old; else { list = list.Concat(new[] { item }).ToList(); Get<ItemsControl>(control).ItemsSource = list; }
+                if (photo) walls = list; else if (cursor) cursors = list; else icons = list;
+            }
+            bool done = false;
+            await Change(photo ? "el fondo" : cursor ? "el cursor" : "los iconos", () =>
+            {
+                if (photo) look.ApplyWallpaper(path); else if (cursor) look.ApplyCursors(item); else UseIcons(item);
+                Mark(list, item); done = true;
+            });
+            Text("StoreStatus").Text = done ? "Ya usas " + i.Name + ". Puedes volver al original en Personalizar." : "No se aplicó " + i.Name + ".";
+        }
+
         // ---------- Personalizar ----------
         bool lookLoaded;
         List<LookItem> walls, cursors, icons;
@@ -361,11 +456,13 @@ namespace Brisa
                     look.DrawnIcons("Menta", Art.C("#3CCB9A"), Art.C("#0B7F5C")), look.DrawnIcons("Océano", Art.C("#58A9F5"), Art.C("#1B57A8")),
                     look.DrawnIcons("Violeta", Art.C("#A58BFA"), Art.C("#5B3CC4")), look.DrawnIcons("Coral", Art.C("#FF9478"), Art.C("#C8452B")),
                     look.DrawnIcons("Grafito", Art.C("#8A959E"), Art.C("#4A545C")) };
+                foreach (var p in Packs.Where(p => p.Installed))
+                    try { (p.Kind == "cursor" ? cursors : icons).Add(Personalizer.StorePack(p.Name, Store.PackDir(home, p), p.Kind == "cursor")); } catch (Exception) { }   // un pack dañado no impide ver los demás
             }
             catch (Exception ex) { error = ex.Message; }
             Get<ItemsControl>("CursorList").ItemsSource = cursors; Get<ItemsControl>("IconList").ItemsSource = icons;
             if (error != null) { await Ask("No se pudieron preparar los packs", error, "Entendido", false); return; }
-            walls = walls.Concat(await Task.Run(() => Personalizer.WindowsWallpapers())).ToList();
+            walls = walls.Concat(await Task.Run(() => StorePhotos().Concat(Personalizer.WindowsWallpapers()).ToList())).ToList();
             Get<ItemsControl>("WallList").ItemsSource = walls;
         }
 

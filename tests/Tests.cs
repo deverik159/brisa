@@ -42,12 +42,13 @@ namespace Brisa
             if (a[0] == "hub") return Hub(a[1]);
             if (a[0] == "auditoria") return Audit();
             if (a[0] == "muneco") return Dummy(a[1]);
+            if (a[0] == "hoja") return Sheet(a[1], a[2]);
             shots = a[0];
             box = Path.Combine(Path.GetTempPath(), "BrisaTest_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(box);
             if (a.Length > 1 && a[1] == "look")
             {
-                try { if (a.Length > 2 && a[2] == "lanzador") { Restarting(); Launching(); Run(DriveLauncher); } else if (a.Length > 2) { Updates(); Run(DriveUpdates); } else { Look(); Run(DriveLook); } }
+                try { if (a.Length > 2 && a[2] == "tienda") { Shop(); Run(DriveStore); } else if (a.Length > 2 && a[2] == "lanzador") { Restarting(); Launching(); Run(DriveLauncher); } else if (a.Length > 2) { Updates(); Run(DriveUpdates); } else { Look(); Run(DriveLook); } }
                 finally { Directory.Delete(box, true); Registry.CurrentUser.DeleteSubKeyTree(@"Software\BrisaTestLook", false); }
                 Console.WriteLine(failed == 0 ? "TODO OK" : failed + " FALLAS"); return failed;
             }
@@ -303,6 +304,91 @@ namespace Brisa
             Check(Process.GetProcessesByName("explorer").Length == before, "no toca el Explorador real");
         }
 
+        // ---------- Tienda ----------
+        // Baja todos los packs del catálogo, comprueba sus huellas y dibuja las vistas previas (src/tienda.png).
+        static int Sheet(string home, string png)
+        {
+            var packs = Store.Packs(home); var errors = new List<string>(); var sw = Stopwatch.StartNew();
+            Parallel.ForEach(packs, new ParallelOptions { MaxDegreeOfParallelism = 5 }, p => { try { Store.InstallPack(home, p); } catch (Exception ex) { lock (errors) errors.Add(p.Id + ": " + ex.Message); } });
+            var v = new DrawingVisual(); RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.HighQuality);
+            using (var d = v.RenderOpen())
+                for (int i = 0; i < packs.Count; i++)
+                {
+                    if (!Directory.Exists(Store.PackDir(home, packs[i]))) continue;
+                    var item = Personalizer.StorePack(packs[i].Name, Store.PackDir(home, packs[i]), packs[i].Kind == "cursor"); double y = i * Store.RowH;
+                    Console.WriteLine(packs[i].Id + ": " + item.Values.Count(x => x.Value.StartsWith(home, StringComparison.OrdinalIgnoreCase)) + " archivos, " + item.Previews.Count + " vistas");
+                    for (int k = 0; k < item.Previews.Count; k++)
+                    {
+                        var r = new Rect(k * 72, y, 60, 60); var s = (BitmapSource)item.Previews[k];
+                        if (packs[i].Kind == "cursor") { d.DrawRoundedRectangle(new SolidColorBrush(Art.C("#7D868C")), null, r, 10, 10); r.Inflate(-8, -8); }
+                        d.DrawImage(s, r);
+                    }
+                }
+            var b = new RenderTargetBitmap(Store.RowW, packs.Count * Store.RowH, 96, 96, PixelFormats.Pbgra32); b.Render(v); Art.SavePng(b, png);
+            foreach (var e in errors) Console.WriteLine("FALLA " + e); Console.WriteLine((packs.Count - errors.Count) + " de " + packs.Count + " packs en " + sw.ElapsedMilliseconds + " ms"); return errors.Count;
+        }
+
+        static string Fails(Action a) { try { a(); return null; } catch (InvalidOperationException ex) { return ex.Message; } }
+        static byte[] Zip(params string[] files)
+        {
+            using (var m = new MemoryStream())
+            {
+                using (var z = new System.IO.Compression.ZipArchive(m, System.IO.Compression.ZipArchiveMode.Create, true))
+                    foreach (var f in files) using (var s = z.CreateEntry(f.Split('|')[0]).Open()) { var b = f.EndsWith("|cur") ? new byte[] { 0, 0, 2, 0, 1, 0 } : System.Text.Encoding.ASCII.GetBytes("MZ programa"); s.Write(b, 0, b.Length); }
+                return m.ToArray();
+            }
+        }
+        static string Hash(byte[] b) { using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(b)).Replace("-", "").ToLowerInvariant(); }
+        static void Shop()
+        {
+            foreach (var u in new[] { "http://github.com/a", "https://github.com.malo.com/a", "https://malo.com/github.com", "https://yo@github.com/a", "https://github.com:8080/a", "file:///c:/a", "calc.exe" }) Check(!Store.Allowed(u), "no descarga de " + u);
+            string home = box + @"\tienda1"; var real = Store.Fetch; var packs = Store.Packs(home);
+            Check(packs.Count >= 15 && packs.All(p => p.Files.Count > 0 && p.License != "" && p.Preview != null && Store.Allowed(p.Page) && p.Files.All(f => Store.Allowed(f.Url) && f.Sha.Length == 64)), "catálogo completo: " + packs.Count + " packs con licencia, huella y vista previa");
+            Func<byte[], StoreItem> pack = z => { Store.Fetch = (u, m) => z; return new StoreItem { Id = "prueba", Kind = "cursor", Name = "Prueba", Files = { new StoreFile { Role = "zip", Url = "https://github.com/x", Size = z.Length, Sha = Hash(z) } } }; };
+            var bad = pack(Zip("A-Regular-Windows/Pointer.cur|cur")); bad.Files[0].Sha = new string('0', 64);
+            Check((Fails(() => Store.InstallPack(home, bad)) ?? "").Contains("no coincide") && Directory.GetDirectories(home + @"\tienda").Length == 0, "rechaza un archivo cambiado y no deja restos");
+            string dir = Store.InstallPack(home, pack(Zip("A-Regular-Windows/Pointer.cur|cur", "A-Regular-Windows/Link.cur|cur", "A-Regular-Windows/install.inf", "A-Regular-Windows/uninstall.bat", "../../../fuera-Regular-Windows/Help.cur|cur", "A-Large-Windows/Text.cur|cur")));
+            Check(string.Join(",", Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(x => x)) == "Arrow.cur,creditos.txt,Hand.cur,Help.cur" && !Directory.GetFiles(box, "Help.cur", SearchOption.AllDirectories).Any(f => !f.StartsWith(dir)), "solo extrae cursores, siempre dentro de su carpeta");
+            Directory.Delete(dir, true); Check((Fails(() => Store.InstallPack(home, pack(Zip("A-Regular-Windows/Pointer.cur")))) ?? "").Contains("no es un cursor") && !Directory.Exists(dir), "rechaza un programa disfrazado de cursor");
+            int n = 0; Store.Fetch = (u, m) => { n++; return System.Text.Encoding.UTF8.GetBytes("{\"error\":{\"code\":\"x\"}}"); }; int off = 0;
+            Check((Fails(() => Store.Photos(home, "x", ref off)) ?? "").Contains("ocupada") && n == 3, "si Wikimedia está ocupada reintenta y lo explica");
+            Store.Fetch = real;
+        }
+
+        static async Task DriveStore()
+        {
+            string home = box + @"\casa5"; var d = new FakeDesktop(); var ui = new Ui(home + @"\o.txt", d, LookRoot); var w = ui.Window; string at = box + @"\sitio5"; MakePlaces(at);
+            FakePlaces((Personalizer)typeof(Ui).GetField("look", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui), at);
+            int asked = 0; var real = Store.Fetch; Store.Fetch = (u, m) => { System.Threading.Interlocked.Increment(ref asked); return real(u, m); };
+            w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -6000; w.Top = 0; w.ShowInTaskbar = false; w.ShowActivated = false; w.Show(); ui.SetTheme(true); ui.Go("Store"); await Task.Delay(300);
+            Func<List<StoreItem>> items = () => (List<StoreItem>)((ItemsControl)w.FindName("StoreList")).ItemsSource; Func<string> status = () => ((TextBlock)w.FindName("StoreStatus")).Text;
+            Func<int, string, Button> tile = (i, b) => { var cp = (ContentPresenter)((ItemsControl)w.FindName("StoreList")).ItemContainerGenerator.ContainerFromIndex(i); cp.ApplyTemplate(); return (Button)cp.ContentTemplate.FindName(b, cp); };
+            Func<int, Task> get = async i => { tile(i, "Get").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); for (int k = 0; k < 200 && (items()[i].Working || k < 2); k++) await Task.Delay(150); await Task.Delay(100); };
+            Shot(ui, "15-cursores"); Check(asked == 0, "ver los packs no usa internet");
+            int dot = items().FindIndex(p => p.Id == "punto-azul"); await get(dot); Console.WriteLine("      " + status());
+            Check(d.Cursors == 1 && items()[dot].ActionText == "Usar" && Registry.GetValue(@"HKEY_CURRENT_USER\" + LookRoot + @"Control Panel\Cursors", "Arrow", "").ToString().EndsWith(@"punto-azul\Arrow.cur"), "descarga e instala un cursor de verdad"); Shot(ui, "15-instalado");
+            int before = asked; await get(dot); Check(asked == before && d.Cursors == 2, "volver a usarlo no descarga otra vez");
+            ((RadioButton)w.FindName("StoreIcons")).IsChecked = true; await Task.Delay(300); Shot(ui, "15-iconos"); int fl = items().FindIndex(p => p.Id == "fluent-3d"); await get(fl); Console.WriteLine("      " + status());
+            Check(d.Icons == 1 && File.ReadAllText(at + @"\Descargas\desktop.ini").Contains(@"fluent-3d\Descargas.ico"), "descarga e instala un pack de iconos");
+            var sw = Stopwatch.StartNew(); ((RadioButton)w.FindName("StorePhotos")).IsChecked = true;
+            while (sw.ElapsedMilliseconds < 45000 && !status().StartsWith("No se") && (items() == null || items().Count(p => p.Preview != null) < Math.Min(6, items().Count) || items().Count == 0)) await Task.Delay(100);
+            Console.WriteLine("      fotos: " + (items() == null ? 0 : items().Count) + " en " + sw.ElapsedMilliseconds + " ms. " + status()); await Task.Delay(1500); Shot(ui, "15-fondos");
+            if (items() != null && items().Count > 0)
+            {
+                await get(0); Console.WriteLine("      " + status()); Check(d.Wall.Contains(@"tienda\fondos\") && File.Exists(d.Wall.Split('|')[1]) && File.ReadAllText(home + @"\tienda\fondos\creditos.txt").Contains("Licencia: "), "descarga una foto, la pone de fondo y guarda su crédito");
+                using (var s = File.OpenRead(d.Wall.Split('|')[1])) { var f = BitmapFrame.Create(s, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None); Console.WriteLine("      " + f.PixelWidth + "x" + f.PixelHeight + ", " + s.Length / 1024 + " KB"); Check(f.PixelWidth >= 1920, "la foto llega en alta resolución"); }
+            }
+            else Check(false, "no llegaron fotos");
+            Store.Fetch = (u, m) => { throw new InvalidOperationException("sin conexión"); }; ((RadioButton)((StackPanel)w.FindName("TopicList")).Children[3]).IsChecked = true; await Task.Delay(400);
+            Check(status().Contains("sin conexión"), "sin internet lo explica");
+            ui.Go("Look"); for (int k = 0; k < 40 && ((ItemsControl)w.FindName("WallList")).Items.Count < 7; k++) await Task.Delay(150);
+            Func<string, IEnumerable<LookItem>> shown = n => ((ItemsControl)w.FindName(n)).ItemsSource.Cast<LookItem>();
+            Check(shown("CursorList").Any(i => i.Name == "GoogleDot azul") && shown("IconList").Any(i => i.Name == "Fluent 3D") && shown("WallList").Any(i => (i.File ?? "").Contains(@"tienda\fondos")), "lo instalado aparece en Personalizar"); await Task.Delay(300); Shot(ui, "15-personalizar");
+            foreach (var b in new[] { "WallRestore", "CursorRestore", "IconRestore" }) Click(ui, b); await Task.Delay(300);
+            Check(d.Wall.Contains("a.jpg") && !File.ReadAllText(at + @"\Descargas\desktop.ini").Contains("fluent-3d"), "«Volver al original» también deshace lo de la tienda"); Unlock(at);
+            w.Width = 980; w.Height = 600; ui.SetTheme(false, 1); ui.Go("Store"); ((RadioButton)w.FindName("StoreCursors")).IsChecked = true; await Task.Delay(300); Shot(ui, "15-minimo"); w.Close(); Store.Fetch = real;
+        }
+
         // ---------- Lanzador ----------
         static void Launching()
         {
@@ -378,7 +464,7 @@ namespace Brisa
             Check(calls.Count == 0, "no consulta internet sin que lo pidas");
             Release.Fetch = () => "{\"tag_name\":\"v9.0.0\"}"; Click(ui, "VersionButton"); await Task.Delay(500); Shot(ui, "12-version");
             Check(((TextBlock)w.FindName("DialogTitle")).Text == "Hay una versión nueva: 9.0.0", "avisa de una versión nueva"); Click(ui, "DialogCancel");
-            Release.Fetch = () => "{\"tag_name\":\"v0.9.1\"}"; Click(ui, "VersionButton"); await Task.Delay(500);
+            Release.Fetch = () => "{\"tag_name\":\"v0.10.0\"}"; Click(ui, "VersionButton"); await Task.Delay(500);
             Check(((TextBlock)w.FindName("DialogTitle")).Text == "Tienes la última versión", "y también si está al día"); Click(ui, "DialogOk");
             ((RadioButton)w.FindName("SegUpdates")).IsChecked = true; await Task.Delay(500); Shot(ui, "11-actualizaciones");
             Check(((ListBox)w.FindName("AppsList")).Items.Count == 3 && ((Button)w.FindName("UpdateAll")).Visibility == Visibility.Visible, "muestra las versiones nuevas");

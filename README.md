@@ -66,6 +66,17 @@ Fondos de escritorio, cursores, iconos de Windows, carpetas y accesos directos, 
 
 ![Sección Personalizar](docs/personalizar.png)
 
+### Tienda
+
+Cursores, iconos y fondos gratuitos, con licencia abierta, que se instalan con un clic. Lo que instales aparece también en Personalizar, y **Volver al original** lo deshace.
+
+![Tienda de Brisa](docs/tienda.png)
+
+- **Cursores e iconos:** una lista corta y revisada. Brisa los descarga de la página de cada autor y comprueba su huella; si un archivo cambió, no lo instala.
+- **Fondos:** fotos destacadas de [Wikimedia Commons](https://commons.wikimedia.org/). Sus colaboradores pueden cambiarlas, así que no tienen huella fija.
+- Solo guarda imágenes y cursores. Nunca extrae ni ejecuta programas o scripts de un pack.
+- Cada elemento muestra su autor y su licencia. Para usarlo fuera de tu escritorio, revisa antes qué permite.
+
 ### Teclado
 
 Detecta el teclado AULA MINI 60 HE PRO conectado por cable y abre AULA HUB, la web oficial para configurarlo. Con otros teclados no hace nada.
@@ -76,7 +87,7 @@ Detecta el teclado AULA MINI 60 HE PRO conectado por cable y abre AULA HUB, la w
 - No limpia el registro de Windows: apenas libera espacio y puede dañar programas.
 - No borra, actualiza ni cambia nada sin que lo pidas.
 
-**Cuándo usa internet:** al buscar o instalar actualizaciones de programas (winget), al pulsar **Buscar nueva** (GitHub) y al abrir AULA HUB (web de AULA). En ningún otro momento.
+**Cuándo usa internet:** al buscar o instalar actualizaciones de programas (winget), al pulsar **Buscar nueva** (GitHub), al abrir AULA HUB (web de AULA) y en la Tienda, al ver fotos (Wikimedia) o instalar algo (GitHub o Wikimedia). En ningún otro momento.
 
 **Qué guarda en tu equipo:** los valores originales, los fondos, cursores e iconos que uses y tus preferencias, en `%LOCALAPPDATA%\Brisa`. No borres esa carpeta mientras quieras poder deshacer los cambios.
 
@@ -101,7 +112,19 @@ No hace falta instalar nada: usa el compilador que ya trae Windows. Descarga el 
 | `src/Programs.cs`, `src/Leftovers.cs`, `src/Winget.cs` | Desinstalar, buscar restos y actualizar |
 | `src/Personalize.cs`, `src/ShellFiles.cs`, `src/Art.cs` | Fondos, cursores e iconos |
 | `src/ExplorerRestart.cs` | Reinicio ordenado del Explorador de Windows |
+| `src/Store.cs`, `src/tienda.txt` | Tienda: descarga segura y catálogo con huellas |
 | `src/Release.cs` | Aviso de versiones nuevas de Brisa |
 | `src/Launcher.cs` | Lista de programas para abrirlos |
 | `src/Keyboard.cs` | Detección del teclado AULA |
 | `tests/Tests.cs` | Pruebas con carpetas y ajustes falsos |
+
+## Créditos de la Tienda
+
+Los packs pertenecen a sus autores y no se incluyen en Brisa, salvo las miniaturas de `src/tienda.png`, que conservan la licencia de cada obra:
+
+- Cursores [Bibata](https://github.com/ful1e5/Bibata_Cursor), [BreezeX](https://github.com/ful1e5/BreezeX_Cursor), [Fuchsia](https://github.com/ful1e5/fuchsia-cursor) y [GoogleDot](https://github.com/ful1e5/Google_Cursor), de ful1e5. GPL-3.0.
+- Iconos [Oxygen](https://github.com/KDE/oxygen-icons), de KDE. LGPL-3.0.
+- Iconos [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), de Microsoft. MIT.
+- Carpetas de [sameerasw](https://github.com/sameerasw/folder-icons). CC0.
+
+Brisa no tiene relación con estos autores ni con sus marcas.
