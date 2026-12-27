@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Brisa")]
 [assembly: AssemblyProduct("Brisa")]
 [assembly: AssemblyDescription("Limpieza y privacidad para Windows, sin telemetría")]
-[assembly: AssemblyVersion("0.10.0.0")]
+[assembly: AssemblyVersion("0.10.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Brisa
@@ -342,6 +342,8 @@ namespace Brisa
         List<StoreItem> packs, photos;
         List<StoreItem> Packs { get { return packs ?? (packs = Store.Packs(home)); } }
         int topic, photoOffset, photoRequest;
+        // Volver a un tema ya visto no repite la búsqueda.
+        readonly Dictionary<int, Tuple<List<StoreItem>, int>> seen = new Dictionary<int, Tuple<List<StoreItem>, int>>();
 
         List<LookItem> StorePhotos()
         {
@@ -359,7 +361,7 @@ namespace Brisa
                 Get<StackPanel>("TopicList").Children.Add(r);
             }
             foreach (var n in new[] { "StoreCursors", "StoreIcons", "StorePhotos" }) Get<RadioButton>(n).Checked += async delegate { await ShowStore(); };
-            Btn("StoreMore").Click += async delegate { await LoadPhotos(true); };
+            Btn("StoreMore").Click += async delegate { await LoadPhotos(photos != null); };
             Get<ItemsControl>("StoreList").AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(async (s, e) =>
             {
                 var b = e.OriginalSource as Button; if (b == null) return; var i = (StoreItem)b.DataContext;
@@ -383,20 +385,25 @@ namespace Brisa
         {
             if (Get<RadioButton>("StorePhotos").IsChecked != true) return;
             Get<ItemsControl>("StoreList").ItemsSource = photos.ToList();
-            Btn("StoreMore").Visibility = photoOffset >= 0 ? Visibility.Visible : Visibility.Collapsed;
+            Btn("StoreMore").Content = "Ver más"; Btn("StoreMore").Visibility = photoOffset >= 0 ? Visibility.Visible : Visibility.Collapsed;
             Text("StoreStatus").Text = "Fotos destacadas de Wikimedia Commons, gratuitas y con licencia abierta.";
         }
 
         async Task LoadPhotos(bool more)
         {
-            int request = ++photoRequest, offset = more ? photoOffset : 0;
+            int request = ++photoRequest, offset = more ? photoOffset : 0, chosen = topic;
+            if (!more && seen.ContainsKey(chosen))
+            {
+                photos = seen[chosen].Item1; photoOffset = seen[chosen].Item2; ShowPhotos(); Get<ScrollViewer>("StoreScroll").ScrollToTop();
+                var missing = photos; await Task.Run(() => Store.LoadThumbs(missing)); return;
+            }
             if (!more) { photos = null; Get<ItemsControl>("StoreList").ItemsSource = null; Get<ScrollViewer>("StoreScroll").ScrollToTop(); }
             Btn("StoreMore").Visibility = Visibility.Collapsed; Text("StoreStatus").Text = "Buscando fotos en Wikimedia Commons…";
             List<StoreItem> found = null; string error = null; string words = Store.Topics[topic][1];
             try { found = await Task.Run(() => Store.Photos(home, words, ref offset)); } catch (Exception ex) { error = ex.Message; }
             if (request != photoRequest) return;   // mientras tanto se eligió otra cosa
-            if (error != null) { Text("StoreStatus").Text = "No se pudieron cargar las fotos. " + error; Btn("StoreMore").Visibility = Visibility.Visible; return; }
-            photos = (more && photos != null ? photos : new List<StoreItem>()).Concat(found).GroupBy(p => p.Id).Select(g => g.First()).ToList(); photoOffset = offset;
+            if (error != null) { Text("StoreStatus").Text = "No se pudieron cargar las fotos. " + error; Btn("StoreMore").Content = "Reintentar"; Btn("StoreMore").Visibility = Visibility.Visible; return; }
+            photos = (more && photos != null ? photos : new List<StoreItem>()).Concat(found).GroupBy(p => p.Id).Select(g => g.First()).ToList(); photoOffset = offset; seen[chosen] = Tuple.Create(photos, offset);
             ShowPhotos();
             await Task.Run(() => Store.LoadThumbs(found));
         }

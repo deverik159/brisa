@@ -353,6 +353,13 @@ namespace Brisa
             int n = 0; Store.Fetch = (u, m) => { n++; return System.Text.Encoding.UTF8.GetBytes("{\"error\":{\"code\":\"x\"}}"); }; int off = 0;
             Check((Fails(() => Store.Photos(home, "x", ref off)) ?? "").Contains("ocupada") && n == 3, "si Wikimedia está ocupada reintenta y lo explica");
             Store.Fetch = real;
+            var once = Store.Once; var sleep = Store.Sleep; var waits = new List<int>(); Store.Sleep = ms => waits.Add(ms); int calls429 = 0;
+            Store.Once = (u, m) => { if (++calls429 < 3) throw new BusyException(7); return new byte[] { 1 }; };
+            Check(Store.Fetch("https://github.com/x", 9).Length == 1 && calls429 == 3 && waits.All(x => x >= 7000), "si piden esperar 7 s, espera y sigue solo");
+            waits.Clear(); Store.Once = (u, m) => { throw new BusyException(600); };
+            Check((Fails(() => Store.Fetch("https://github.com/x", 9)) ?? "").Contains("en 10 minutos") && waits.Count == 0, "si la espera es larga, avisa enseguida de cuánto es");
+            Store.Once = (u, m) => { throw new BusyException(2); }; Check(Fails(() => Store.Fetch("https://github.com/x", 9)) != null && waits.Count == 3, "no reintenta para siempre");
+            Store.Once = once; Store.Sleep = sleep;
         }
 
         static async Task DriveStore()
@@ -375,12 +382,16 @@ namespace Brisa
             Console.WriteLine("      fotos: " + (items() == null ? 0 : items().Count) + " en " + sw.ElapsedMilliseconds + " ms. " + status()); await Task.Delay(1500); Shot(ui, "15-fondos");
             if (items() != null && items().Count > 0)
             {
-                await get(0); Console.WriteLine("      " + status()); Check(d.Wall.Contains(@"tienda\fondos\") && File.Exists(d.Wall.Split('|')[1]) && File.ReadAllText(home + @"\tienda\fondos\creditos.txt").Contains("Licencia: "), "descarga una foto, la pone de fondo y guarda su crédito");
-                using (var s = File.OpenRead(d.Wall.Split('|')[1])) { var f = BitmapFrame.Create(s, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None); Console.WriteLine("      " + f.PixelWidth + "x" + f.PixelHeight + ", " + s.Length / 1024 + " KB"); Check(f.PixelWidth >= 1920, "la foto llega en alta resolución"); }
+                before = asked; await get(0); Console.WriteLine("      " + status()); Check(asked == before + 1, "bajar una foto hace una sola petición"); Check(d.Wall.Contains(@"tienda\fondos\") && File.Exists(d.Wall.Split('|')[1]) && File.ReadAllText(home + @"\tienda\fondos\creditos.txt").Contains("Licencia: "), "descarga una foto, la pone de fondo y guarda su crédito");
+                using (var s = File.OpenRead(d.Wall.Split('|')[1])) { var f = BitmapFrame.Create(s, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None); Console.WriteLine("      " + f.PixelWidth + "x" + f.PixelHeight + ", " + s.Length / 1024 + " KB"); Check(f.PixelWidth == 3840, "la foto llega en alta resolución"); }
             }
             else Check(false, "no llegaron fotos");
-            Store.Fetch = (u, m) => { throw new InvalidOperationException("sin conexión"); }; ((RadioButton)((StackPanel)w.FindName("TopicList")).Children[3]).IsChecked = true; await Task.Delay(400);
-            Check(status().Contains("sin conexión"), "sin internet lo explica");
+            Func<int, RadioButton> tema = k => (RadioButton)((StackPanel)w.FindName("TopicList")).Children[k];
+            var first = items(); tema(3).IsChecked = true; sw.Restart(); while (sw.ElapsedMilliseconds < 45000 && (items() == null || items() == first || items().Any(p => p.Preview == null)) && !status().StartsWith("No se")) await Task.Delay(100);
+            Shot(ui, "15-espacio"); if (items() != null && items().Count > 0) { await get(0); Console.WriteLine("      Espacio: " + status()); Check(d.Wall.Contains(@"tienda\fondos\") && status().StartsWith("Ya usas"), "baja un fondo de Espacio"); } else Check(false, "Espacio sin fotos: " + status());
+            before = asked; tema(0).IsChecked = true; await Task.Delay(500); Check(asked == before && items() != null && items().Count == first.Count, "volver a un tema no repite la búsqueda");
+            Store.Fetch = (u, m) => { throw new InvalidOperationException("sin conexión"); }; tema(4).IsChecked = true; await Task.Delay(400);
+            Check(status().Contains("sin conexión") && ((Button)w.FindName("StoreMore")).Content.ToString() == "Reintentar", "sin internet lo explica y deja reintentar");
             ui.Go("Look"); for (int k = 0; k < 40 && ((ItemsControl)w.FindName("WallList")).Items.Count < 7; k++) await Task.Delay(150);
             Func<string, IEnumerable<LookItem>> shown = n => ((ItemsControl)w.FindName(n)).ItemsSource.Cast<LookItem>();
             Check(shown("CursorList").Any(i => i.Name == "GoogleDot azul") && shown("IconList").Any(i => i.Name == "Fluent 3D") && shown("WallList").Any(i => (i.File ?? "").Contains(@"tienda\fondos")), "lo instalado aparece en Personalizar"); await Task.Delay(300); Shot(ui, "15-personalizar");
@@ -464,7 +475,7 @@ namespace Brisa
             Check(calls.Count == 0, "no consulta internet sin que lo pidas");
             Release.Fetch = () => "{\"tag_name\":\"v9.0.0\"}"; Click(ui, "VersionButton"); await Task.Delay(500); Shot(ui, "12-version");
             Check(((TextBlock)w.FindName("DialogTitle")).Text == "Hay una versión nueva: 9.0.0", "avisa de una versión nueva"); Click(ui, "DialogCancel");
-            Release.Fetch = () => "{\"tag_name\":\"v0.10.0\"}"; Click(ui, "VersionButton"); await Task.Delay(500);
+            Release.Fetch = () => "{\"tag_name\":\"v0.10.1\"}"; Click(ui, "VersionButton"); await Task.Delay(500);
             Check(((TextBlock)w.FindName("DialogTitle")).Text == "Tienes la última versión", "y también si está al día"); Click(ui, "DialogOk");
             ((RadioButton)w.FindName("SegUpdates")).IsChecked = true; await Task.Delay(500); Shot(ui, "11-actualizaciones");
             Check(((ListBox)w.FindName("AppsList")).Items.Count == 3 && ((Button)w.FindName("UpdateAll")).Visibility == Visibility.Visible, "muestra las versiones nuevas");

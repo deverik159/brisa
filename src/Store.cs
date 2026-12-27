@@ -16,6 +16,13 @@ namespace Brisa
 {
     public class StoreFile { public string Role, Url, Sha; public int Size; }
 
+    // El sitio pide esperar antes de seguir (códigos 429 y 503).
+    public class BusyException : InvalidOperationException
+    {
+        public readonly int Seconds;
+        public BusyException(int seconds) : base("Ese sitio limita cuántas descargas se hacen seguidas. Inténtalo de nuevo en " + (seconds > 60 ? (seconds + 59) / 60 + " minutos." : "un momento.")) { Seconds = seconds; }
+    }
+
     public class StoreItem : Notify
     {
         public string Id, Kind, Page;                   // Kind: fondo, cursor o icono
@@ -23,7 +30,7 @@ namespace Brisa
         public string Author { get; set; }
         public string License { get; set; }
         public List<StoreFile> Files = new List<StoreFile>();
-        public string Thumb;                            // solo en las fotos
+        public string Thumb, Full;                      // solo en las fotos: miniatura y alta resolución
         ImageSource preview; bool working, installed;
         public ImageSource Preview { get { return preview; } set { preview = value; Raise("Preview"); } }
         public bool Working { get { return working; } set { working = value; Raise(""); } }
@@ -47,8 +54,17 @@ namespace Brisa
             new[] { "Espacio", "nebula OR galaxy" }, new[] { "Ciudades", "skyline OR cityscape" }, new[] { "Aves", "bird" } };
 
         // ---------- Descarga ----------
-        // Sustituible en las pruebas.
-        public static Func<string, int, byte[]> Fetch = Download;
+        // Sustituibles en las pruebas.
+        public static Func<string, int, byte[]> Fetch = Patient, Once = Download;
+        public static Action<int> Sleep = Thread.Sleep;
+
+        // Respeta la espera que pide el sitio, como máximo tres veces. Si es larga, avisa en vez de esperar.
+        static byte[] Patient(string url, int max)
+        {
+            for (int attempt = 0; ; attempt++)
+                try { return Once(url, max); }
+                catch (BusyException b) { if (attempt == 3 || b.Seconds > 15) throw; Sleep((Math.Max(1, b.Seconds) + attempt) * 1000); }
+        }
 
         public static bool Allowed(string url)
         {
@@ -75,7 +91,16 @@ namespace Brisa
                     }
                 }
             }
-            catch (WebException) { throw new InvalidOperationException("No se pudo descargar. Revisa tu conexión e inténtalo más tarde."); }
+            catch (WebException ex)
+            {
+                using (var r = ex.Response as HttpWebResponse)
+                {
+                    int code = r == null ? 0 : (int)r.StatusCode, wait;
+                    if (code == 429 || code == 503) throw new BusyException(int.TryParse(r.Headers["Retry-After"], out wait) ? wait : 5);
+                    if (code == 404 || code == 410) throw new InvalidOperationException("Ese archivo ya no está en la página de su autor.");
+                    throw new InvalidOperationException(code > 0 ? "El sitio respondió con el error " + code + ". Inténtalo más tarde." : "No se pudo descargar. Revisa tu conexión e inténtalo más tarde.");
+                }
+            }
             throw new InvalidOperationException("La descarga da demasiadas vueltas.");
         }
 
@@ -193,7 +218,7 @@ namespace Brisa
         }
 
         // ---------- Fotos destacadas de Wikimedia Commons ----------
-        const string Api = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist&iiurlwidth=";
+        const string Api = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist&iiurlwidth=500";
 
         static Dictionary<string, object> Ask(string url)
         {
@@ -202,7 +227,7 @@ namespace Brisa
                 var j = (Dictionary<string, object>)new JavaScriptSerializer { MaxJsonLength = 8 * MB }.DeserializeObject(System.Text.Encoding.UTF8.GetString(Fetch(url, 8 * MB)));
                 if (!j.ContainsKey("error")) return j;
                 if (attempt == 2) throw new InvalidOperationException("Wikimedia está ocupada ahora mismo. Inténtalo en un momento.");
-                Thread.Sleep(1200 * (attempt + 1));
+                Sleep(1200 * (attempt + 1));
             }
         }
 
@@ -218,8 +243,8 @@ namespace Brisa
 
         public static List<StoreItem> Photos(string home, string words, ref int offset)
         {
-            var j = Ask(Api + "500&generator=search&gsrnamespace=6&gsrlimit=30&gsroffset=" + offset + "&gsrsearch=" +
-                Uri.EscapeDataString("incategory:\"Featured pictures on Wikimedia Commons\" filemime:jpeg filew:>2559 " + words));
+            var j = Ask(Api + "&generator=search&gsrnamespace=6&gsrlimit=30&gsroffset=" + offset + "&gsrsearch=" +
+                Uri.EscapeDataString("incategory:\"Featured pictures on Wikimedia Commons\" filemime:jpeg filew:>3840 " + words));
             offset = j.ContainsKey("continue") && ((Dictionary<string, object>)j["continue"]).ContainsKey("gsroffset") ? (int)((Dictionary<string, object>)j["continue"])["gsroffset"] : -1;
             var list = new List<StoreItem>();
             foreach (var p in Pages(j))
@@ -230,6 +255,10 @@ namespace Brisa
                 string author = Meta(i, "Artist"); if (author.Length > 60) author = author.Substring(0, 57) + "…";
                 var item = new StoreItem { Id = title, Kind = "fondo", Name = Regex.Replace(title, @"^[^:]+:|\.\w+$", "").Replace('_', ' '), Author = author == "" ? "Autor sin indicar" : author,
                     License = license, Page = Clean(i["descriptionurl"]), Thumb = Clean(i["thumburl"]) };
+                // La versión de 3840 píxeles está junto a la miniatura: no hace falta otra consulta por foto.
+                // Los originales no se piden nunca; Wikimedia bloquea unos minutos a quien baja varios.
+                if (Convert.ToInt32(i["width"]) <= 3840 || !item.Thumb.Contains("/500px-")) continue;
+                item.Full = item.Thumb.Replace("/500px-", "/3840px-");
                 item.Installed = File.Exists(PhotoFile(home, item)); list.Add(item);
             }
             return list;
@@ -244,7 +273,7 @@ namespace Brisa
 
         public static void LoadThumbs(List<StoreItem> items)
         {
-            System.Threading.Tasks.Parallel.ForEach(items.Where(i => i.Preview == null && i.Thumb != null), new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+            System.Threading.Tasks.Parallel.ForEach(items.Where(i => i.Preview == null && i.Thumb != null), new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 3 }, i =>
             {
                 try { var d = Fetch(i.Thumb, 3 * MB); if (TypeOf(d) == ".jpg") i.Preview = Decode(d, 500); }
                 catch (InvalidOperationException) { } catch (NotSupportedException) { } catch (IOException) { }
@@ -263,9 +292,7 @@ namespace Brisa
         {
             string file = PhotoFile(home, i);
             if (File.Exists(file)) return file;
-            var page = Pages(Ask(Api + "3840&titles=" + Uri.EscapeDataString(i.Id))).FirstOrDefault();
-            if (page == null) throw new InvalidOperationException("Esa foto ya no está disponible.");
-            var data = Fetch(Clean(Info(page)["thumburl"]), 40 * MB);
+            var data = Fetch(i.Full, 60 * MB);
             if (TypeOf(data) != ".jpg") throw new InvalidOperationException("El archivo recibido no es una foto.");
             try { Decode(data, 64); } catch (Exception) { throw new InvalidOperationException("La foto llegó dañada. Inténtalo de nuevo."); }
             Directory.CreateDirectory(PhotoDir(home));
